@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.0.0 (2026-12-28)
+
+Features
+* New UI that works with a mouse, touch or a controller. Everything opens inside the main window now, so it should be usable in game mode on a Steam Deck.
+* The game no longer needs to be extracted with OpenKH for most features. The seed generator uses [Keyhole](https://github.com/Zexyen/Keyhole) to read the files it needs from the installed game, and can install the finished mod for you if Keyhole is set up in the game folder.
+* Making seeds, opening the generator and recoloring textures are all much faster
+* Randomize Puzzle Pieces - The 144 puzzle pieces become items, and the places you find them become locations.
+* Enforce Increasing Level over Visits option for battle levels
+* HP gain and Drive gain options for attack data randomization by Kareking
+* Co-op hint settings can be picked by the random settings option
+
+Bugfixes
+* Fixes for attack data randomization where Sora couldn't kill some bosses
+* Minor hint fixes
+* Seeds should no longer need to be loaded twice
+
+Known issues
+* The new UI hasn't been tested on a real Steam Deck, a touchscreen, a PlayStation controller or Windows yet, so let me know if something doesn't work there
+* The in-game seed hash usually doesn't show when the game files are read with Keyhole
+* Dream Drop Distance music, and game installs without an `Image/dt` folder, still need an OpenKH extraction
+* Extracting or importing keyblades still needs the OpenKH tools
+* Mods can use files from `cache/originals` in the app data folder, so don't delete it while you're using a seed
+
 ## 3.3.4 (2026-09-06)
 
 * Fixed bug with enabling randomized puzzle rewards

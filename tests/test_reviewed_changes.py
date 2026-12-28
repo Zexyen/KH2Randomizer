@@ -8,7 +8,7 @@ from UI.worker import GenerateModWorker
 
 
 def test_local_ui_version_remains_at_latest_public_release():
-    assert LOCAL_UI_VERSION == "3.3.0-beta"
+    assert LOCAL_UI_VERSION == "4.0.0"
     assert EXTRACTED_DATA_UPDATE_VERSION == "3.0.1"
 
 
