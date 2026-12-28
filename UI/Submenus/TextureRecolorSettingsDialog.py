@@ -10,18 +10,19 @@ from typing import Any
 
 import numpy
 from PIL import Image
-from PySide6.QtWidgets import QDialog, QMenuBar, QMenu, QComboBox, QSpinBox, QLabel, QVBoxLayout, QHBoxLayout, \
-    QInputDialog, QLineEdit, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QSpinBox, QLabel, QVBoxLayout
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
-from Module import platformutils
 from Module.cosmeticsmods import texture
 from Module.cosmeticsmods.texture import TextureRecolorSettings, TextureRecolorizer, recolor_image, RecolorDefinition, \
     TextureConditionsLoader
 from Module.keyhole import GameFiles
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
-from UI.qtlib import button
+from UI.panels import choose_file, confirm, prompt_text, show_folder
+from UI.qtlib import ComboBox, FlowGrid, MenuActions, button, menu_button
+from UI.shell import Panel
 
 _model_tags_by_category_name = {
     "Characters": "character",
@@ -33,7 +34,8 @@ _model_tags_by_category_name = {
 }
 
 
-class TextureRecolorSettingsDialog(QDialog):
+class TextureRecolorSettingsDialog(Panel):
+    panel_width = 1100
 
     def __init__(self, seed_settings: SeedSettings):
         super().__init__()
@@ -55,44 +57,36 @@ class TextureRecolorSettingsDialog(QDialog):
             print(f"No recolorable models found")
             return
 
-        menu_bar = QMenuBar()
-        presets_menu = QMenu("Presets")
-        presets_menu.addAction("All Vanilla", self._all_vanilla_preset)
-        presets_menu.addAction("All Random", self._all_random_preset)
-        presets_menu.addAction("Randomize Most Relevant", self._randomize_baseline)
-        presets_menu.addSeparator()
-        custom_presets_menu = QMenu("Load a Preset")
-        presets_menu.addMenu(custom_presets_menu)
-        self.custom_presets_menu = custom_presets_menu
-        self._rebuild_custom_presets_menu()
-        presets_menu.addAction("Open Preset Folder", self._open_preset_folder)
-        presets_menu.addAction("Import Preset", self._import_preset)
-        presets_menu.addAction("Save Settings as New Preset", self._save_preset)
-        menu_bar.addMenu(presets_menu)
+        self.footer = [
+            menu_button("Presets", [
+                ("All Vanilla", self._all_vanilla_preset),
+                ("All Random", self._all_random_preset),
+                ("Randomize Most Relevant", self._randomize_baseline),
+                ("Import Preset", self._import_preset),
+                ("Save Settings as New Preset", self._save_preset),
+                ("Open Preset Folder", self._open_preset_folder),
+            ]),
+            menu_button("Load a Preset", self._custom_preset_actions),
+            menu_button("Category", [
+                ("All in Category to Vanilla", self._all_in_category_to_vanilla),
+                ("All in Category to Random", self._all_in_category_to_random),
+            ]),
+            menu_button("Model", [
+                ("All in Model to Vanilla", self._all_in_model_to_vanilla),
+                ("All in Model to Random", self._all_in_model_to_random),
+            ]),
+        ]
 
-        category_menu = QMenu("Category")
-        category_menu.addAction("All in Category to Vanilla", self._all_in_category_to_vanilla)
-        category_menu.addAction("All in Category to Random", self._all_in_category_to_random)
-        menu_bar.addMenu(category_menu)
-
-        model_menu = QMenu("Model")
-        model_menu.addAction("All in Model to Vanilla", self._all_in_model_to_vanilla)
-        model_menu.addAction("All in Model to Random", self._all_in_model_to_random)
-        menu_bar.addMenu(model_menu)
-
-        category_picker = QComboBox()
+        category_picker = ComboBox()
         category_picker.setToolTip("Chooses a category of items to choose for recoloring.")
-        category_picker.setMinimumWidth(200)
         self.category_picker = category_picker
-        model_picker = QComboBox()
+        model_picker = ComboBox()
         model_picker.setToolTip("Chooses which model to recolor.")
-        model_picker.setMinimumWidth(200)
         self.model_picker = model_picker
-        area_picker = QComboBox()
+        area_picker = ComboBox()
         area_picker.setToolTip("Chooses which area to recolor.")
-        area_picker.setMinimumWidth(200)
         self.area_picker = area_picker
-        setting_picker = QComboBox()
+        setting_picker = ComboBox()
         setting_picker_tooltip_text = textwrap.dedent('''
             Chooses how to color the selected color area of the selected model.
 
@@ -120,6 +114,7 @@ class TextureRecolorSettingsDialog(QDialog):
         hue_picker.setToolTip(hue_picker_tooltip_text)
         hue_picker.setRange(0, 355)
         hue_picker.setSingleStep(5)
+        KH2Submenu.set_up_spin_box(hue_picker)
         self.hue_picker = hue_picker
 
         base_images: list[QLabel] = []
@@ -152,25 +147,20 @@ class TextureRecolorSettingsDialog(QDialog):
 
         main = QVBoxLayout()
         main.setContentsMargins(0, 0, 0, 0)
-        main.addWidget(menu_bar)
 
-        submenu_layout = KH2Submenu("Texture Recolor Settings", seed_settings)
+        submenu_layout = KH2Submenu("Texture Recolor Settings", seed_settings, hue=theme.RED)
         submenu_layout.start_column()
         submenu_layout.start_group()
         submenu_layout.add_labeled_widget(category_picker, "Category")
         submenu_layout.add_labeled_widget(model_picker, "Model")
         submenu_layout.add_labeled_widget(area_picker, "Area")
         submenu_layout.end_group("Area to Color")
-        submenu_layout.end_column()
 
-        submenu_layout.start_column()
         submenu_layout.start_group()
         submenu_layout.add_labeled_widget(setting_picker, "Setting")
         submenu_layout.add_labeled_widget(hue_picker, "Color Hue")
         submenu_layout.end_group("Color to Use")
-        submenu_layout.end_column()
 
-        submenu_layout.start_column()
         submenu_layout.start_group()
         submenu_layout.add_option(settingkey.RECOLOR_TEXTURES_INCLUDE_EXTRAS)
         submenu_layout.add_option(settingkey.RECOLOR_TEXTURES_KEEP_CACHE)
@@ -180,33 +170,29 @@ class TextureRecolorSettingsDialog(QDialog):
         submenu_layout.end_column()
         submenu_layout.finalizeMenu()
 
+        submenu_layout.setMinimumHeight(500)
         main.addWidget(submenu_layout)
 
-        base_image_layout = QHBoxLayout()
-        base_image_layout.setContentsMargins(8, 8, 8, 8)
+        base_image_layout = FlowGrid(column_width=160, max_columns=8)
         for base_image in base_images:
             base_image_layout.addWidget(base_image)
-        preview_image_layout = QHBoxLayout()
-        preview_image_layout.setContentsMargins(8, 8, 8, 8)
+        preview_image_layout = FlowGrid(column_width=160, max_columns=8)
         for recolored_image in recolored_images:
             preview_image_layout.addWidget(recolored_image)
-        main.addWidget(KH2Submenu.make_styled_frame(base_image_layout, 2, "Original Texture(s)"))
-        main.addWidget(KH2Submenu.make_styled_frame(preview_image_layout, 3, "Recolored Preview(s)"))
+        main.addWidget(KH2Submenu.make_styled_frame(base_image_layout, theme.GREEN, "Original Texture(s)"))
+        main.addWidget(KH2Submenu.make_styled_frame(preview_image_layout, theme.BLUE, "Recolored Preview(s)"))
 
         self.setLayout(main)
 
         self.all_models = TextureRecolorizer.load_recolorable_models()
         self._category_changed()
 
-    def _rebuild_custom_presets_menu(self):
-        menu = self.custom_presets_menu
-        menu.clear()
+    def _custom_preset_actions(self) -> MenuActions:
         presets_folder = TextureRecolorSettings.texture_recolors_presets_folder()
-        if presets_folder.is_dir():
-            for file in os.listdir(presets_folder):
-                preset_name, extension = os.path.splitext(file)
-                if extension == ".json":
-                    menu.addAction(preset_name, self._make_apply_preset(preset_name))
+        if not presets_folder.is_dir():
+            return []
+        preset_names = [Path(file).stem for file in os.listdir(presets_folder) if file.endswith(".json")]
+        return [(preset_name, self._make_apply_preset(preset_name)) for preset_name in preset_names]
 
     def _category_changed(self):
         selected_category = _model_tags_by_category_name[self.category_picker.currentText()]
@@ -354,39 +340,26 @@ class TextureRecolorSettingsDialog(QDialog):
 
     @staticmethod
     def _open_preset_folder():
-        platformutils.open_folder(TextureRecolorSettings.texture_recolors_presets_folder())
+        show_folder(TextureRecolorSettings.texture_recolors_presets_folder())
 
     def _import_preset(self):
-        file_dialog = QFileDialog(self)
-        outfile_name, _ = file_dialog.getOpenFileName(self, filter="Texture Recolor Preset (*.json)")
-        if outfile_name:
-            outfile = Path(outfile_name)
-            preset_name = outfile.stem
-            shutil.copy2(outfile, TextureRecolorSettings.texture_recolors_presets_folder())
-            self._rebuild_custom_presets_menu()
-            response = QMessageBox.question(
-                self,
-                "Presets",
-                f"Preset [{preset_name}] imported.\n\nUse it now?",
-                QMessageBox.Yes, QMessageBox.No
-            )
-            if response == QMessageBox.Yes:
+        chosen_file = choose_file("Import Preset", "Texture Recolor Preset (*.json)")
+        if chosen_file is not None:
+            preset_name = chosen_file.stem
+            shutil.copy2(chosen_file, TextureRecolorSettings.texture_recolors_presets_folder())
+            if confirm(f"Preset [{preset_name}] imported.\n\nUse it now?", title="Presets"):
                 self._apply_preset(preset_name)
 
     def _save_preset(self):
-        preset_name, ok = QInputDialog.getText(
-            self,
-            'Make New Preset', 'Enter a name for your preset...',
-            QLineEdit.EchoMode.Normal
-        )
+        preset_name = prompt_text("Make New Preset")
+        if preset_name is None:
+            return
         valid_chars = "-_.() %s%s" % (string.ascii_letters, string.digits)
         preset_name = ''.join(c for c in preset_name if c in valid_chars)
-        if ok:
-            presets_folder = TextureRecolorSettings.texture_recolors_presets_folder()
-            presets_folder.mkdir(parents=True, exist_ok=True)
-            with open(presets_folder / f"{preset_name}.json", "w", encoding="utf-8") as preset_file:
-                json.dump(self.texture_recolor_settings.raw_settings, preset_file, indent=4, sort_keys=True)
-            self._rebuild_custom_presets_menu()
+        presets_folder = TextureRecolorSettings.texture_recolors_presets_folder()
+        presets_folder.mkdir(parents=True, exist_ok=True)
+        with open(presets_folder / f"{preset_name}.json", "w", encoding="utf-8") as preset_file:
+            json.dump(self.texture_recolor_settings.raw_settings, preset_file, indent=4, sort_keys=True)
 
     def _all_vanilla_preset(self):
         self._apply_setting_to_models(self.all_models, texture.VANILLA)

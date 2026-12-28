@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QPushButton
 from Class import settingkey
 from Class.seedSettings import SeedSettings
 from List.configDict import FinalDoorRequirement
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.Submenus.ObjectiveSelectionDialog import ObjectiveSelectionDialog
 
@@ -10,10 +11,10 @@ from UI.Submenus.ObjectiveSelectionDialog import ObjectiveSelectionDialog
 class ItemPlacementMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title='Rules/Placement', settings=settings)
+        super().__init__(title='Rules/Placement', settings=settings, hue=theme.RED)
         self.disable_signal = False
 
-        self.start_column()
+        self.start_column("Goal & Logic")
         self.start_group()
         self.add_option(settingkey.FINAL_DOOR_REQUIREMENT)
         self.add_option(settingkey.OBJECTIVE_RANDO_NUM_REQUIRED)
@@ -32,7 +33,7 @@ class ItemPlacementMenu(KH2Submenu):
         self.end_group('Where Items Can Go')
         self.end_column()
 
-        self.start_column()
+        self.start_column("Restrictions & Biases")
         self.start_group()
         self.add_option(settingkey.STORY_UNLOCK_DEPTH)
         self.add_option(settingkey.REPORT_DEPTH)
@@ -52,7 +53,7 @@ class ItemPlacementMenu(KH2Submenu):
         self.end_group('Item Placement Biases')
         self.end_column()
 
-        self.start_column()
+        self.start_column("Chain Logic")
         self.start_group()
         self.add_option(settingkey.CHAIN_LOGIC)
         self.add_option(settingkey.CHAIN_LOGIC_LENGTH)
@@ -92,8 +93,7 @@ class ItemPlacementMenu(KH2Submenu):
 
         
     def _set_objective_pool(self):
-        dialog = ObjectiveSelectionDialog(self, self.settings)
-        dialog.exec()
+        ObjectiveSelectionDialog(self.settings).exec()
 
     def disable_widgets(self):
         self.disable_signal = True

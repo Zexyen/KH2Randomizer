@@ -1,18 +1,18 @@
-import os
-from pathlib import Path
 import subprocess
 import sys
 
 from PySide6 import QtGui
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication, QMainWindow, QLabel, QGridLayout, QWidget, QListWidget, QPushButton, QPlainTextEdit
+from PySide6.QtWidgets import QApplication, QLabel, QGridLayout, QWidget, QListWidget, QPushButton, QPlainTextEdit
 
 from Module import platformutils
 from Module.resources import resource_path
 from UI import theme
 from UI.GithubInfo.releaseInfo import GithubReleaseInfo, KH2RandomizerGithubReleases, update_install_target
+from UI.shell import ShellWindow
 
-class KH2RandoUpdater(QMainWindow):
+
+class KH2RandoUpdater(ShellWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("KH2 Randomizer Seed Generator Updater")
@@ -27,6 +27,7 @@ class KH2RandoUpdater(QMainWindow):
             # loop through updates, putting most up to date at the top
             self.update_list_widget = QListWidget(self)
             self.patch_notes = QPlainTextEdit(self)
+            self.patch_notes.setReadOnly(True)
             for update_info in self.updates:
                 self.update_list_widget.addItem(str(update_info.version))
             self.update_list_widget.itemSelectionChanged.connect(self.update_patch_notes)
@@ -37,11 +38,13 @@ class KH2RandoUpdater(QMainWindow):
 
             grid.addWidget(self.update_list_widget, 0, 0)
             grid.addWidget(self.patch_notes, 0, 1)
-            grid.addWidget(download_button, 1, 0)
+            download_button.setProperty("cssClass", "primary")
+            grid.addWidget(download_button, 1, 0, 1, 2)
+            grid.setColumnStretch(1, 2)
 
         widget = QWidget()
         widget.setLayout(grid)
-        self.setCentralWidget(widget)
+        self.set_content(widget)
     
     def update_patch_notes(self):
         for index in self.update_list_widget.selectedIndexes():
@@ -62,24 +65,11 @@ class KH2RandoUpdater(QMainWindow):
 
 def main():
     platformutils.initialize_application_data_directory()
-    platformutils.prepare_qt_environment()
     app = QApplication([])
     QtGui.QFontDatabase.addApplicationFont(resource_path('static/KHMenu.otf'))
+    app.setStyleSheet(theme.stylesheet())
     window = KH2RandoUpdater()
-    stylesheet = app.styleSheet()
-    with open(resource_path('UI/stylesheet.css')) as file:
-        css_resources = {
-            "background-primary": theme.BackgroundPrimary,
-            "background-dark": theme.BackgroundDark,
-            "link-color": theme.LinkColor,
-            "selection-color": theme.SelectionColor,
-            "selection-border-color": theme.SelectionBorderColor,
-            "ability-on": Path(resource_path("static/icons/misc/ability-on.png")).as_posix(),
-            "down-arrow": Path(resource_path("static/icons/misc/arrow-down.png")).as_posix(),
-            "up-arrow": Path(resource_path("static/icons/misc/arrow-up.png")).as_posix(),
-        }
-        app.setStyleSheet((stylesheet + file.read().format(**os.environ)) % css_resources)
-    window.show()
+    window.show_for_screen(1100, 700)
     sys.exit(app.exec())
 
 

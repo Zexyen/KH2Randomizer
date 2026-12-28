@@ -3,11 +3,10 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtWidgets import QProgressDialog
-
 from Module.cosmeticsmods.keyblademod import KeybladeMod, Kh1KeybladePack, BirthBySleepKeybladePack, \
     VanillaKeybladePack, PackagedKeyblade
 from UI.qtlib import show_alert
+from UI.shell import ProgressPanel
 from UI.workers import BaseWorkerThread, BaseWorker
 
 
@@ -22,7 +21,7 @@ class ExtractVanillaKeybladesWorker(BaseWorker):
     def create_worker_thread(self) -> BaseWorkerThread:
         return ExtractVanillaKeybladesThread()
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Extracting vanilla keyblades")
 
     def handle_result(self, result: Path):
@@ -52,7 +51,7 @@ class ImportCustomKeybladesWorker(BaseWorker):
     def create_worker_thread(self) -> BaseWorkerThread:
         return ImportCustomKeybladesThread(self.keyblade_file_paths)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Importing keyblade(s)")
 
     def handle_result(self, result: int):
@@ -81,7 +80,7 @@ class ImportKh1KeybladePackWorker(BaseWorker):
     def create_worker_thread(self) -> BaseWorkerThread:
         return ImportKh1KeybladePackThread()
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Importing keyblades")
 
     def handle_result(self, result: Path):
@@ -110,7 +109,7 @@ class ImportBirthBySleepKeybladePackWorker(BaseWorker):
     def create_worker_thread(self) -> BaseWorkerThread:
         return ImportBirthBySleepKeybladePackThread()
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Importing keyblades")
 
     def handle_result(self, result: Path):
@@ -136,7 +135,7 @@ class ImportModKeybladesWorker(BaseWorker):
     def create_worker_thread(self) -> BaseWorkerThread:
         return ImportModKeybladesThread(self.mod)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Importing keyblade(s)")
 
     def handle_result(self, result: Path):

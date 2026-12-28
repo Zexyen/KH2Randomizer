@@ -24,6 +24,19 @@ def running_as_bundle() -> bool:
     return hasattr(sys, "_MEIPASS")
 
 
+def restore_library_path():
+    """
+    Undoes PyInstaller's LD_LIBRARY_PATH, so that programs started from here use the system's libraries. The bundled ones
+    crash /bin/sh on some distributions, and then no folder or link opens. The app itself already loaded what it needs.
+    """
+    if is_linux() and running_as_bundle():
+        original = os.environ.get("LD_LIBRARY_PATH_ORIG")
+        if original:
+            os.environ["LD_LIBRARY_PATH"] = original
+        else:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+
+
 def new_instance_environment() -> dict:
     env = dict(os.environ)
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
@@ -73,26 +86,12 @@ def open_folder(path):
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
-def prepare_qt_environment():
+def in_gamescope() -> bool:
     """
-    Call before creating the QApplication. On Linux, pick a platform theme (unless the
-    user configured one) so file dialogs use the desktop's native file picker instead
-    of Qt's built-in one, which inherits the app stylesheet. GTK-based desktops get the
-    gtk3 theme, which talks to GTK directly and doesn't need the xdg-desktop-portal
-    daemon; everything else goes through the portal.
+    True in gamescope, the compositor behind the Steam Deck's game mode. It shows one window at a time, so file managers
+    and web browsers can't be opened next to the app.
     """
-    if not is_linux() or os.environ.get("QT_QPA_PLATFORMTHEME"):
-        return
-
-    desktop = ":".join([
-        os.environ.get("XDG_CURRENT_DESKTOP", ""),
-        os.environ.get("DESKTOP_SESSION", ""),
-    ]).lower()
-    gtk_desktops = ("gnome", "cinnamon", "mate", "xfce", "unity", "budgie", "lxde")
-    if any(name in desktop for name in gtk_desktops):
-        os.environ["QT_QPA_PLATFORMTHEME"] = "gtk3"
-    else:
-        os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+    return bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")) or os.environ.get("XDG_CURRENT_DESKTOP") == "gamescope"
 
 
 def wine_available() -> bool:

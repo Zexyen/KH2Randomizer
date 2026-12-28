@@ -1,13 +1,14 @@
 from Class import settingkey
 from Class.seedSettings import SeedSettings
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 
 class SoraMenu(KH2Submenu):
     def __init__(self, settings: SeedSettings):
-        super().__init__(title="EXP/Stats", settings=settings)
+        super().__init__(title="EXP/Stats", settings=settings, hue=theme.YELLOW)
 
-        self.start_column()
+        self.start_column("AP & Stats")
         self.start_group()
         self.add_option(settingkey.SORA_AP)
         self.end_group()
@@ -21,7 +22,7 @@ class SoraMenu(KH2Submenu):
         self.end_group()
         self.end_column()
 
-        self.start_column()
+        self.start_column("EXP Multipliers")
         self.start_group()
         self.add_option(settingkey.SORA_EXP_MULTIPLIER)
         self.add_option(settingkey.VALOR_EXP_MULTIPLIER)
@@ -33,7 +34,7 @@ class SoraMenu(KH2Submenu):
         self.end_group("Experience Multipliers")
         self.end_column()
 
-        self.start_column()
+        self.start_column("EXP Curves")
         self.start_group()
         self.add_option(settingkey.SORA_EXP_CURVE)
         self.add_option(settingkey.VALOR_EXP_CURVE)

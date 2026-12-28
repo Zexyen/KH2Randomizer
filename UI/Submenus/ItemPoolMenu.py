@@ -1,19 +1,19 @@
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QPushButton, QMenu
+from PySide6.QtWidgets import QPushButton
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
 from List.ItemList import Items
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 
 class ItemPoolMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title='Item Pool', settings=settings)
+        super().__init__(title='Item Pool', settings=settings, hue=theme.GREEN)
         self.disable_signal = False
 
-        self.start_column()
+        self.start_column("Item Pool")
         self.start_group()
         self.add_option(settingkey.STATSANITY)
         self.add_option(settingkey.NUM_HP_BONUSES)
@@ -34,7 +34,7 @@ class ItemPoolMenu(KH2Submenu):
         self.end_group('Include in Item Pool')
         self.end_column()
 
-        self.start_column()
+        self.start_column("Shop")
         self.start_group()
         self.add_option(settingkey.SHOP_UNLOCKS)
         self.add_option(settingkey.SHOP_REPORTS)
@@ -58,14 +58,14 @@ class ItemPoolMenu(KH2Submenu):
         self.add_option(settingkey.SHOP_PRICE_MAGIC_BOOST)
         self.add_option(settingkey.SHOP_PRICE_DEFENSE_BOOST)
         self.end_group('Guaranteed Shop Items')
-        self.end_column(stretch_at_end=True)
+        self.end_column()
 
-        self.start_column()
+        self.start_column("Junk Items")
         self.start_group()
         self.set_group_widget(self._junk_presets_menu_button())
         self.add_option(settingkey.JUNK_ITEMS)
         self.end_group('Junk Items')
-        self.end_column(stretch_at_end=False)
+        self.end_column()
 
         settings.observe(settingkey.STATSANITY, self._statsanity_changed)
         
@@ -81,34 +81,19 @@ class ItemPoolMenu(KH2Submenu):
         self.set_option_visibility(settingkey.NUM_ITEM_SLOT_BONUSES, enabled)
 
     def _junk_presets_menu_button(self) -> QPushButton:
-        button = KH2Submenu.make_menu_button()
-        menu = QMenu(button)
-
-        all_items = QAction("Select All", menu)
-        all_items.triggered.connect(self.toggle_all_items)
-        menu.addAction(all_items)
-
-        better_junk = QAction("No Synthesis Items", menu)
-        better_junk.triggered.connect(self.toggle_better_junk)
-        menu.addAction(better_junk)
-
-        button.setMenu(menu)
-        return button
+        return KH2Submenu.make_menu_button("Junk Items", [
+            ("Select All", self.toggle_all_items),
+            ("No Synthesis Items", self.toggle_better_junk),
+        ])
 
     def toggle_all_items(self):
-        setting, widget = self.widgets_and_settings_by_name[settingkey.JUNK_ITEMS]
-        for selected in setting.choice_keys:
-            index = setting.choice_keys.index(selected)
-            widget.item(index).setSelected(True)
+        setting, _ = self.widgets_and_settings_by_name[settingkey.JUNK_ITEMS]
+        self.select_choices(settingkey.JUNK_ITEMS, list(setting.choice_keys))
 
     def toggle_better_junk(self):
-        betterJunk = [
-            int(elem.Id) for elem in Items.getJunkList(True)
-        ]
-        setting, widget = self.widgets_and_settings_by_name[settingkey.JUNK_ITEMS]
-        for selected in setting.choice_keys:
-            index = setting.choice_keys.index(selected)
-            widget.item(index).setSelected(int(selected) in betterJunk)
+        better_junk = [int(elem.Id) for elem in Items.getJunkList(True)]
+        setting, _ = self.widgets_and_settings_by_name[settingkey.JUNK_ITEMS]
+        self.select_choices(settingkey.JUNK_ITEMS, [key for key in setting.choice_keys if int(key) in better_junk])
 
     def disable_widgets(self):
         self.disable_signal = True

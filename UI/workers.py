@@ -1,8 +1,9 @@
 from typing import Any, Optional
 
 from PySide6.QtCore import QThread, Signal, QObject
-from PySide6.QtGui import Qt
-from PySide6.QtWidgets import QProgressDialog, QMessageBox
+
+from UI.panels import show_alert
+from UI.shell import ProgressPanel
 
 
 class BaseWorkerThread(QThread):
@@ -31,7 +32,7 @@ class BaseWorker(QObject):
 
     def __init__(self):
         super().__init__()
-        self.progress: Optional[QProgressDialog] = None
+        self.progress: Optional[ProgressPanel] = None
         self.thread: Optional[BaseWorkerThread] = None
 
     def start(self):
@@ -39,8 +40,7 @@ class BaseWorker(QObject):
         progress = self.create_progress_dialog()
         self.progress = progress
         if progress is not None:
-            progress.setModal(True)
-            progress.show()
+            progress.start()
 
         thread = self.create_worker_thread()
         self.thread = thread
@@ -56,17 +56,14 @@ class BaseWorker(QObject):
     def create_worker_thread(self) -> BaseWorkerThread:
         raise Exception("create_worker_thread() not implemented")
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return None
 
     def handle_result(self, result: Any):
         pass
 
     def handle_failure(self, failure: Exception):
-        message = QMessageBox(text=str(repr(failure)))
-        message.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        message.setWindowTitle("Error")
-        message.exec()
+        show_alert(repr(failure), title="Error")
 
     def _internal_handle_result(self, result: Any):
         self.thread = None
@@ -102,8 +99,6 @@ class BaseWorker(QObject):
             label_text: str,
             title_text: str = "Please wait...",
             cancel_text: str = "Cancel",
-    ) -> QProgressDialog:
+    ) -> ProgressPanel:
         """Creates a basic progress dialog with some reasonable defaults."""
-        progress = QProgressDialog(label_text, cancel_text, 0, 0, None)
-        progress.setWindowTitle(title_text)
-        return progress
+        return ProgressPanel(label_text, title_text, cancel_text=cancel_text)

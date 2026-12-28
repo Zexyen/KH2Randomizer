@@ -41,31 +41,14 @@ class _Progress:
     def __init__(self, *args, **kwargs):
         self.closed = False
 
-    def setWindowTitle(self, title):
+    def start(self):
         pass
 
-    def setModal(self, modal):
-        pass
-
-    def show(self):
-        pass
-
-    def setValue(self, value):
+    def set_progress(self, value):
         pass
 
     def close(self):
         self.closed = True
-
-
-class _Message:
-    def __init__(self, *args, **kwargs):
-        pass
-
-    def setWindowTitle(self, title):
-        pass
-
-    def exec(self):
-        pass
 
 
 class _Response:
@@ -88,8 +71,8 @@ def test_truncated_download_does_not_replace_target(monkeypatch, tmp_path):
     target = tmp_path / releaseInfo.LINUX_ASSET_NAME
     target.write_bytes(b"original")
     monkeypatch.setattr(releaseInfo, "update_install_target", lambda: target)
-    monkeypatch.setattr(releaseInfo, "QProgressDialog", _Progress)
-    monkeypatch.setattr(releaseInfo, "QMessageBox", _Message)
+    monkeypatch.setattr(releaseInfo, "ProgressPanel", _Progress)
+    monkeypatch.setattr(releaseInfo, "show_alert", lambda message: None)
     monkeypatch.setattr(releaseInfo.requests, "get", lambda *args, **kwargs: _Response())
     monkeypatch.setattr(releaseInfo.platformutils, "is_windows", lambda: False)
     info = releaseInfo.GithubReleaseInfo(_release([_asset(releaseInfo.LINUX_ASSET_NAME)]))

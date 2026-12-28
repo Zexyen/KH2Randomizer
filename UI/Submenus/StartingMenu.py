@@ -1,17 +1,17 @@
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QPushButton, QMenu
+from PySide6.QtWidgets import QPushButton
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 
 class StartingMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title='Starting Inventory', settings=settings)
+        super().__init__(title='Starting Inventory', settings=settings, hue=theme.BLUE)
 
-        self.start_column()
+        self.start_column("Growth & Magic")
 
         self.start_group()
         self.set_group_widget(self._growth_presets_menu_button())
@@ -38,7 +38,7 @@ class StartingMenu(KH2Submenu):
 
         self.end_column()
 
-        self.start_column()
+        self.start_column("Items & Forms")
         self.start_group()
         self.add_option(settingkey.STARTING_PAGES)
         self.add_option(settingkey.STARTING_REPORTS)
@@ -48,20 +48,20 @@ class StartingMenu(KH2Submenu):
         self.start_group()
         self.add_option(settingkey.STARTING_DRIVES)
         self.end_group("Summons / Drive Forms")
-        self.end_column(stretch_at_end=False)
+        self.end_column()
 
-        self.start_column()
+        self.start_column("Keyblades")
         self.start_group()
         self.add_option(settingkey.STARTING_KEYBLADES)
         self.end_group("Keyblades")
-        self.end_column(stretch_at_end=False)
+        self.end_column()
 
-        self.start_column()
+        self.start_column("Abilities")
         self.start_group()
         self.add_option(settingkey.AUTO_EQUIP_START_ABILITIES)
         self.add_option(settingkey.STARTING_ABILITIES)
         self.end_group("Abilities")
-        self.end_column(stretch_at_end=False)
+        self.end_column()
 
         self.finalizeMenu()
 
@@ -71,31 +71,13 @@ class StartingMenu(KH2Submenu):
         settings.observe(settingkey.STARTING_MAGIC_RANDOM_MAX, self._starting_magic_random_value_changed)
 
     def _growth_presets_menu_button(self) -> QPushButton:
-        button = KH2Submenu.make_menu_button()
-        menu = QMenu(button)
-
-        none = QAction("None", menu)
-        none.triggered.connect(lambda: self._growth_level(0))
-        menu.addAction(none)
-
-        one = QAction("All Level 1", menu)
-        one.triggered.connect(lambda: self._growth_level(1))
-        menu.addAction(one)
-
-        two = QAction("All Level 2", menu)
-        two.triggered.connect(lambda: self._growth_level(2))
-        menu.addAction(two)
-
-        three = QAction("All Level 3", menu)
-        three.triggered.connect(lambda: self._growth_level(3))
-        menu.addAction(three)
-
-        four = QAction("All Level 4", menu)
-        four.triggered.connect(lambda: self._growth_level(4))
-        menu.addAction(four)
-
-        button.setMenu(menu)
-        return button
+        return KH2Submenu.make_menu_button("Growth", [
+            ("None", lambda: self._growth_level(0)),
+            ("All Level 1", lambda: self._growth_level(1)),
+            ("All Level 2", lambda: self._growth_level(2)),
+            ("All Level 3", lambda: self._growth_level(3)),
+            ("All Level 4", lambda: self._growth_level(4)),
+        ])
 
     def _growth_level(self, level: int):
         settings = self.settings
@@ -116,27 +98,12 @@ class StartingMenu(KH2Submenu):
             self.update_widget(settingkey.STARTING_GROWTH_RANDOM_MAX)
 
     def _magic_presets_menu_button(self) -> QPushButton:
-        button = KH2Submenu.make_menu_button()
-        menu = QMenu(button)
-
-        none = QAction("None", menu)
-        none.triggered.connect(lambda: self._magic_level(0))
-        menu.addAction(none)
-
-        one = QAction("All Level 1", menu)
-        one.triggered.connect(lambda: self._magic_level(1))
-        menu.addAction(one)
-
-        two = QAction("All Level 2", menu)
-        two.triggered.connect(lambda: self._magic_level(2))
-        menu.addAction(two)
-
-        three = QAction("All Level 3", menu)
-        three.triggered.connect(lambda: self._magic_level(3))
-        menu.addAction(three)
-
-        button.setMenu(menu)
-        return button
+        return KH2Submenu.make_menu_button("Magic", [
+            ("None", lambda: self._magic_level(0)),
+            ("All Level 1", lambda: self._magic_level(1)),
+            ("All Level 2", lambda: self._magic_level(2)),
+            ("All Level 3", lambda: self._magic_level(3)),
+        ])
 
     def _magic_level(self, level: int):
         settings = self.settings

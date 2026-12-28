@@ -1,27 +1,27 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QGridLayout,
     QLabel,
     QPushButton,
     QSpinBox,
     QWidget,
     QVBoxLayout,
-    QDialog,
-    QMessageBox,
 )
 import Class.seedSettings
 from Class.seedSettings import ProgressionChainSelect
 from Module.progressionPoints import ProgressionPoints
+from UI.qtlib import ComboBox, show_alert
+from UI.shell import Panel
 
 
-class ProgressionDisplayWidget(QDialog):
+class ProgressionDisplayWidget(Panel):
+    panel_width = 1100
+
     def __init__(self, progress_info: ProgressionPoints):
         super().__init__()
         self.progress_info = progress_info
         self.setWindowTitle("Progression")
-        self.setMinimumWidth(500)
-        self.setMinimumHeight(500)
 
         box = QGridLayout()
 
@@ -46,11 +46,6 @@ class ProgressionDisplayWidget(QDialog):
                 )
             world_count += 1
 
-        close_button = QPushButton("Close")
-        close_button.clicked.connect(self.accept)
-
-        box.addWidget(close_button, world_count, 0)
-
         self.setLayout(box)
 
 
@@ -65,10 +60,11 @@ class ProgressionWidget(QWidget):
 
         self.world_options = setting.progression.get_world_options()
 
-        self.full_layout = QVBoxLayout()
+        # Set right away, because a widget that's shown before it has a parent becomes its own window
+        self.full_layout = QVBoxLayout(self)
 
         # make a combo box for worlds
-        self.world_select = QComboBox()
+        self.world_select = ComboBox()
         self.world_select.addItems(self.world_options)
         # self.world_select.lineEdit().setReadOnly(True)
         self.world_select.currentIndexChanged.connect(
@@ -89,6 +85,7 @@ class ProgressionWidget(QWidget):
                 spin_box = QSpinBox()
                 spin_box.setRange(0, 7)
                 spin_box.setSingleStep(1)
+                spin_box.setAlignment(Qt.AlignCenter)
                 spin_box.setValue(setting.progression.get_cp_for_world(w, w_cp_index))
                 spin_box.valueChanged.connect(
                     lambda value, world=w, world_cp=w_cp_index: self._change_setting(
@@ -98,7 +95,7 @@ class ProgressionWidget(QWidget):
                 # spin_box.lineEdit().setReadOnly(True)
                 self.tier3_selects[w].append(spin_box)
                 spin_boxes.append(spin_box)
-            world_cp_select_box = QComboBox()
+            world_cp_select_box = ComboBox()
             world_cp_select_box.addItems(world_cp_select_labels)
             world_cp_select_box.setCurrentIndex(0)
             world_cp_select_box.currentIndexChanged.connect(
@@ -117,7 +114,7 @@ class ProgressionWidget(QWidget):
         self.full_layout.addWidget(QLabel("Hint Thresholds"))
 
         # widgets for the hint thresholds
-        self.threshold_select = QComboBox()
+        self.threshold_select = ComboBox()
         hint_texts = []
         for x in range(0, 18):
             hint_texts.append(f"Hint Threshold {x+1}")
@@ -132,6 +129,7 @@ class ProgressionWidget(QWidget):
             spin_box = QSpinBox()
             spin_box.setRange(0, 9)
             spin_box.setSingleStep(1)
+            spin_box.setAlignment(Qt.AlignCenter)
             spin_box.setValue(setting.progression.get_point_threshold(x))
             spin_box.valueChanged.connect(
                 lambda value, hint_index=x: self._change_threshold(hint_index, value)
@@ -159,8 +157,6 @@ class ProgressionWidget(QWidget):
         import_button.clicked.connect(lambda: self.load_csv())
         self.full_layout.addWidget(import_button)
 
-        self.setLayout(self.full_layout)
-
     def export_csv(self):
         setting: ProgressionChainSelect = Class.seedSettings.settings_by_name[
             self.setting_name
@@ -178,9 +174,7 @@ class ProgressionWidget(QWidget):
                 csv_string += str(setting.progression.get_cp_for_world(w, x))
             csv_string += "\n"
         QApplication.clipboard().setText(csv_string)
-        message = QMessageBox(text="Copied point table to clipboard")
-        message.setWindowTitle("KH2 Seed Generator")
-        message.exec()
+        show_alert("Copied point table to clipboard")
 
     def load_csv(self):
         csv_string = str(QApplication.clipboard().text())
@@ -206,9 +200,7 @@ class ProgressionWidget(QWidget):
         self._update_spinboxes()
         self.settings.set(self.setting_name, setting.progression.get_compressed())
 
-        message = QMessageBox(text="Loaded point table from clipboard")
-        message.setWindowTitle("KH2 Seed Generator")
-        message.exec()
+        show_alert("Loaded point table from clipboard")
 
     def _change_threshold(self, index, value):
         setting: ProgressionChainSelect = Class.seedSettings.settings_by_name[

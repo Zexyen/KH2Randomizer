@@ -5,20 +5,17 @@ import random
 import re
 import subprocess
 import sys
-import textwrap
 import threading
 import zipfile
 from pathlib import Path
 
 import pytz
 from PySide6 import QtGui
-from PySide6.QtCore import Qt, QSize, Signal
-from PySide6.QtGui import QIcon, QPixmap, QImage, QAction
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QImage
 from PySide6.QtWidgets import (
-    QMainWindow, QApplication,
-    QLabel, QLineEdit, QMenu, QPushButton, QCheckBox, QTabWidget, QVBoxLayout, QHBoxLayout, QWidget, QFileDialog,
-    QMessageBox, QProgressDialog, QProgressBar, QDialog, QGridLayout, QListWidget, QSpinBox, QComboBox,
-    QListView, QFrame
+    QApplication, QButtonGroup, QLabel, QLineEdit, QPushButton, QCheckBox, QScrollArea, QStackedWidget, QVBoxLayout,
+    QHBoxLayout, QWidget, QProgressBar, QSpinBox
 )
 
 from Class import settingkey
@@ -51,171 +48,126 @@ from UI.Submenus.SeedModMenu import SeedModMenu
 from UI.Submenus.SettingsDiffDialog import SettingsDiffDialog
 from UI.Submenus.SoraMenu import SoraMenu
 from UI.Submenus.StartingMenu import StartingMenu
+from UI.Submenus.SubMenu import KH2Submenu
 from UI.Submenus.about import AboutDialog
 from UI.presets import SettingsPreset, RandomPresetDialog
-from UI.qtlib import show_alert
+from UI.panels import choose, choose_folder, confirm, show_alert, show_folder
+from UI.qtlib import ComboBox, FlowGrid, OptionRow, button, button_text, set_css_class
+from UI.shell import Panel, ProgressPanel, ShellWindow
 from UI.worker import GenerateSeedWorker
 
 
-class TourneySeedDialog(QDialog):
+class TourneySeedDialog(Panel):
+    panel_width = 820
+
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Tourney Mode")
-        self.setMinimumWidth(800)
+        super().__init__("Tourney Mode")
 
-        grid = QGridLayout()
-        row = 0
+        explanation = QLabel(
+            "Use this screen to generate a set of seeds for a tournament.\n\n"
+            "The tournament organizer receives a folder containing all of the seed strings, seed hashes, and spoiler"
+            " logs. This can be shared with other tournament organizers to make sure everyone has access to all the"
+            " seeds.\n\n"
+            "When participants receive their seeds, they will NOT have access to spoiler logs. Participants will only be"
+            " able to customize cosmetics."
+        )
+        explanation.setWordWrap(True)
+        set_css_class(explanation, "body")
 
-        explanation = textwrap.dedent('''
-Use this screen to generate a set of seeds for a tournament.
-
-The tournament organizer receives a folder containing all of the seed strings, seed hashes, and spoiler logs.
-This can be shared with other tournament organizers to make sure everyone has access to all the seeds. 
-
-When participants receive their seeds, they will NOT have access to spoiler logs.
-Participants will only be able to customize cosmetics.
-        '''.strip())
-        grid.addWidget(QLabel(explanation), row, 0, 1, 3)
-
-        row = row + 1
-        grid.addWidget(QLabel(''), row, 0)
-
-        row = row + 1
-        grid.addWidget(QLabel('Tournament Name'), row, 0)
-        name_field = QLineEdit()
-        name_field.setToolTip('The name of the tournament.')
-        self.name_field = name_field
-        grid.addWidget(name_field, row, 1, 1, 2)
-
-        row = row + 1
-        tourney_label = QLabel("How many seeds?")
-        grid.addWidget(tourney_label, row, 0)
-
+        self.name_field = QLineEdit()
         self.num_seeds = QSpinBox()
         self.num_seeds.setRange(1, 32)
-        self.num_seeds.setSingleStep(1)
-        self.num_seeds.setValue(1)
-        grid.addWidget(self.num_seeds, row, 1, 1, 2)
+        KH2Submenu.set_up_spin_box(self.num_seeds)
+        self.platform = ComboBox()
+        self.platform.addItems(["PC", "PCSX2"])
+        self.output_path_field = QLineEdit()
 
-        row = row + 1
-        platform_label = QLabel("Make seeds for")
-        grid.addWidget(platform_label, row, 0)
-        self.platform = QComboBox()
-        self.platform.addItem("PC")
-        self.platform.addItem("PCSX2")
-        grid.addWidget(self.platform, row, 1, 1, 2)
+        layout = QVBoxLayout()
+        layout.addWidget(explanation)
+        layout.addWidget(OptionRow(self.name_field, "Tournament Name", "The name of the tournament.", wide=True))
+        layout.addWidget(OptionRow(self.num_seeds, "How many seeds?"))
+        layout.addWidget(OptionRow(self.platform, "Make seeds for"))
+        layout.addWidget(OptionRow(
+            self.output_path_field, "Output location", "The location to which to save the generated seeds.",
+            auxiliary_widget=button("Browse", self._choose_output_path), wide=True
+        ))
+        layout.addStretch()
+        self.setLayout(layout)
 
-        row = row + 1
-        output_path_field = QLineEdit()
-        output_path_field.setToolTip('The location to which to save the generated seeds.')
-        self.output_path_field = output_path_field
-        output_path_button = QPushButton('Browse')
-        output_path_button.clicked.connect(self._choose_output_path)
-
-        grid.addWidget(QLabel('Output location'), row, 0)
-        grid.addWidget(output_path_field, row, 1)
-        grid.addWidget(output_path_button, row, 2)
-
-        row = row + 1
-        cancel_button = QPushButton("Cancel")
-        choose_button = QPushButton("Generate Seeds")
-        cancel_button.clicked.connect(self.reject)
-        choose_button.clicked.connect(self.accept)
-        button_layout = QHBoxLayout()
-        button_layout.addWidget(cancel_button)
-        button_layout.addWidget(choose_button)
-        grid.addLayout(button_layout, row, 0, 1, 3)
-
-        box = QVBoxLayout()
-        box.addLayout(grid)
-
-        self.setLayout(box)
+        self.footer = [button("Generate Seeds", self._validate_and_accept)]
 
     def save(self):
         return self.name_field.text(), self.num_seeds.value(), self.platform.currentText(), self.output_path_field.text()
 
     def _choose_output_path(self):
-        output = QFileDialog.getExistingDirectory()
-        if output is not None and output != '':
-            self.output_path_field.setText(output)
+        output = choose_folder("Output Location")
+        if output is not None:
+            self.output_path_field.setText(str(output))
+
+    def _validate_and_accept(self):
+        if not self.name_field.text().strip() or not self.output_path_field.text().strip():
+            show_alert("Enter a tournament name and an output location first.", title="Tourney Mode")
+            return
+        self.accept()
 
 
-class RandomSettingsDialog(QDialog):
+class RandomSettingsDialog(Panel):
+    panel_width = 1000
+
     def __init__(self,settings: SeedSettings):
-        super().__init__()
+        super().__init__("Randomized Settings")
         self.passed_settings = settings
         self.random_choices = self.passed_settings._randomizable
-        self.stored_random_settings = self.passed_settings.get(settingkey.RANDOMIZED_SETTINGS)
-        self.random_settings_enabled = self.passed_settings.get(settingkey.RANDOMIZED_SETTINGS_ENABLED)
-        self.setWindowTitle("Randomized Settings")
-        self.setMinimumWidth(850)
-        self.setMinimumHeight(800)
+        stored_random_settings = self.passed_settings.get(settingkey.RANDOMIZED_SETTINGS)
 
-        box = QVBoxLayout()
-        grid = QGridLayout()
-
-        self.settings_list_widget = QListWidget()
-        self.settings_list_widget.setItemAlignment(Qt.AlignVCenter)
-        self.settings_list_widget.setProperty("cssClass", "grid")
-        self.settings_list_widget.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
-        self.settings_list_widget.setFlow(QListView.LeftToRight)
-        self.settings_list_widget.setResizeMode(QListView.Adjust)
-        self.settings_list_widget.setGridSize(QSize(160, 48))
-        self.settings_list_widget.setUniformItemSizes(True)
-        self.settings_list_widget.setSpacing(32)
-        self.settings_list_widget.setViewMode(QListView.IconMode)
-        self.settings_list_widget.setWordWrap(True)
-        self.settings_list_widget.setTextElideMode(Qt.ElideNone)
-        random_setting_counter = 0
-        for c in self.random_choices:
-            self.settings_list_widget.addItem(c.standalone_label)
-            random_setting_counter+=1
-            if c.name in self.stored_random_settings:
-                self.settings_list_widget.item(random_setting_counter-1).setSelected(True)
-        for i in range(len(self.random_choices)):
-            self.settings_list_widget.item(i).setSizeHint(QSize(160, 48))
-        self.settings_list_widget.setDragEnabled(False)
-        grid.addWidget(self.settings_list_widget,0,0)
-        
-        select_all_button = QPushButton("Select All Settings")
-        select_all_button.clicked.connect(self.select_all_randomizable)
-        select_none_button = QPushButton("Select No Settings")
-        select_none_button.clicked.connect(self.select_none_randomizable)
-
-        select_buttons = QHBoxLayout()
-        select_buttons.addWidget(select_all_button)
-        select_buttons.addWidget(select_none_button)
-
-        choose_button = QPushButton("Save Selected Settings")
-        choose_button.clicked.connect(self.accept)
         self.enable_checkbox = QCheckBox("Randomize Settings Enabled")
-        self.enable_checkbox.setChecked(self.random_settings_enabled)
+        self.enable_checkbox.setChecked(self.passed_settings.get(settingkey.RANDOMIZED_SETTINGS_ENABLED))
+        enable_row = OptionRow(self.enable_checkbox, hue=theme.PURPLE, wide=True)
 
-        confirm_buttons = QHBoxLayout()
-        confirm_buttons.addWidget(self.enable_checkbox)
-        confirm_buttons.addWidget(choose_button)
+        layout = FlowGrid(column_width=400)
+        layout.addWidget(enable_row)
+        self.check_boxes = []
+        for choice in self.random_choices:
+            check_box = QCheckBox(button_text(choice.standalone_label))
+            check_box.setChecked(choice.name in stored_random_settings)
+            self.check_boxes.append(check_box)
+            layout.addWidget(OptionRow(check_box, tooltip=choice.tooltip))
+        self.setLayout(layout)
 
-        box.addLayout(select_buttons)
-        box.addLayout(grid)
-        box.addLayout(confirm_buttons)
+        self.footer = [
+            button("Save", self.accept),
+            button("Select All", lambda: self._select_all(True)),
+            button("Select None", lambda: self._select_all(False)),
+        ]
 
-        self.setLayout(box)
-
-    def select_all_randomizable(self):
-        for index in range(self.settings_list_widget.count()):
-            self.settings_list_widget.item(index).setSelected(True)
-    def select_none_randomizable(self):
-        for index in range(self.settings_list_widget.count()):
-            self.settings_list_widget.item(index).setSelected(False)
+    def _select_all(self, selected: bool):
+        for check_box in self.check_boxes:
+            check_box.setChecked(selected)
 
     def save(self):
-        # save the settings
-        randomized_settings_selected = [self.random_choices[p.row()].name for p in self.settings_list_widget.selectedIndexes()]
-        self.passed_settings.set(settingkey.RANDOMIZED_SETTINGS,randomized_settings_selected)  
+        randomized_settings_selected = [
+            choice.name for choice, check_box in zip(self.random_choices, self.check_boxes) if check_box.isChecked()
+        ]
+        self.passed_settings.set(settingkey.RANDOMIZED_SETTINGS,randomized_settings_selected)
         self.passed_settings.set(settingkey.RANDOMIZED_SETTINGS_ENABLED,self.enable_checkbox.isChecked())
-        return randomized_settings_selected
 
-class KH2RandomizerApp(QMainWindow):
+
+class SectionBackground(QWidget):
+    """Tints everything around a section with that section's color."""
+
+    def __init__(self):
+        super().__init__()
+        self.hue = theme.NEUTRAL
+
+    def set_hue(self, hue: theme.Hue):
+        self.hue = hue
+        self.update()
+
+    def paintEvent(self, event):
+        QPainter(self).fillRect(self.rect(), QColor(self.hue.background))
+
+
+class KH2RandomizerApp(ShellWindow):
     update_available = Signal()
 
     def __init__(self):
@@ -265,35 +217,13 @@ class KH2RandomizerApp(QMainWindow):
         self.setWindowTitle(f"KH2 Randomizer Seed Generator ({debug_string}{LOCAL_UI_VERSION})")
         self.setWindowIcon(QIcon(resource_path("Module/icon.png")))
         self.setup = None
-        pagelayout = QVBoxLayout()
-        seed_layout = QHBoxLayout()
-        progress_layout = QHBoxLayout()
-        submit_layout = QHBoxLayout()
-        self.tabs = QTabWidget()
 
-        self._configure_menu_bar()
+        self.updateAction = None
+        self.update_available.connect(self._add_update_action)
+        # A daemon thread, so that a slow connection doesn't hold up opening or closing the window
+        threading.Thread(target=self._check_for_update, daemon=True).start()
+
         self._reload_presets()
-
-        pagelayout.addLayout(seed_layout)
-        pagelayout.addSpacing(8)
-        pagelayout.addWidget(self.tabs)        
-        pagelayout.addLayout(progress_layout)
-        pagelayout.addLayout(submit_layout)
-
-        seed_layout.addWidget(QLabel("Seed"))
-        self.seedName = QLineEdit()
-        self.seedName.setProperty("cssClass", "biggerLineEdit")
-        self.seedName.setPlaceholderText("Leave blank for a random seed")
-        new_seed_action = QAction(QIcon(resource_path("static/icons/misc/new-seed.png")), "Random Seed Name", self)
-        new_seed_action.triggered.connect(self._randomize_seed_name)
-        self.seedName.addAction(new_seed_action, QLineEdit.TrailingPosition)
-        seed_layout.addWidget(self.seedName)
-
-        seed_layout.addSpacing(24)
-
-        self.spoiler_log = QCheckBox("Make Spoiler Log")
-        self.spoiler_log.setCheckState(Qt.Checked)
-        seed_layout.addWidget(self.spoiler_log)
 
         self.cosmetics_menu = CosmeticsMenu(self.settings, self.custom_cosmetics)
 
@@ -311,18 +241,26 @@ class KH2RandomizerApp(QMainWindow):
             self.cosmetics_menu,
         ]
 
-        for i in range(len(self.widgets)):
-            self.tabs.addTab(self.widgets[i],self.widgets[i].getName())
+        self.system_menu = self._build_system_menu()
 
-        progress_layout.addWidget(self._build_progress_frame())
+        self.pages = QStackedWidget()
+        self.main_area = SectionBackground()
+        main_layout = QVBoxLayout(self.main_area)
+        main_layout.setContentsMargins(20, 12, 14, 10)
+        main_layout.setSpacing(8)
+        main_layout.addLayout(self._build_top_bar())
+        main_layout.addWidget(self.pages, stretch=1)
+        main_layout.addLayout(self._build_progress_bar())
 
-        submit_layout.addWidget(self._build_seed_hash_frame())
-        submit_layout.addSpacing(8)
-        submit_layout.addWidget(self._build_generate_seed_frame())
-
-        widget = QWidget()
-        widget.setLayout(pagelayout)
-        self.setCentralWidget(widget)
+        content = QWidget()
+        content_layout = QHBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        content_layout.addWidget(self._build_rail())
+        content_layout.addWidget(self.main_area, stretch=1)
+        self.set_content(content)
+        self.show_section(0)
+        self.rail_buttons.button(0).setFocus()
 
         self.recalculate = False
         settings_keys = SeedSettings.filtered_settings(include_private=True).keys()
@@ -335,66 +273,140 @@ class KH2RandomizerApp(QMainWindow):
         for widget in self.widgets:
             widget.update_widgets()
 
-    def _configure_menu_bar(self):
-        menu_bar = self.menuBar()
-        self.presetMenu = QMenu("Preset")
-        self.loadPresetsMenu = QMenu("Load a Preset")
-        self.presetMenu.addMenu(self.loadPresetsMenu)
-        self.presetMenu.addAction("Open Preset Folder", self.openPresetFolder)
-        self.presetMenu.addAction("Import Preset", self._import_preset)
-        self.presetMenu.addAction("Save Settings as New Preset", self._save_preset)
-        self.presetMenu.addAction("Pick a Random Preset", self.randomPreset)
-        self.presetMenu.addSeparator()
-        self.presetMenu.addAction("Compare Settings to Preset...", self._show_settings_diff)
-        
-        self.seedMenu = QMenu("Share Seed")
-        self.seedMenu.addAction("Save Seed to Clipboard", self.shareSeed)
-        self.seedMenu.addAction("Load Seed from Clipboard", self.receiveSeed)
-        self.seedMenu.addSeparator()
-        self.seedMenu.addAction("Seed History...", self._show_seed_history)
-        self.seedMenu.addSeparator()
-        self.markdown_seed_string_toggle = self.seedMenu.addAction('Format Seed String for Discord', self.update_markdown_seed_string)
-        self.markdown_seed_string_toggle.setCheckable(True)
-        self.markdown_seed_string_toggle.setChecked(self.markdown_seed_string)
-        self.config_menu = QMenu('Configure')
-        cosmetic_submenu = QMenu("Cosmetics")
-        cosmetic_submenu.addAction('Find Game Folder', self.game_folder_getter)
-        cosmetic_submenu.addAction('Find OpenKH Folder', self.openkh_folder_getter)
-        cosmetic_submenu.addAction('Choose Custom Music Folder', self.custom_music_folder_getter)
-        cosmetic_submenu.addAction('Choose Custom Visuals Folder', self.custom_visuals_folder_getter)
-        self.config_menu.addMenu(cosmetic_submenu)
+    def _build_rail(self) -> QWidget:
+        """The list of sections, like the command list on the left of the pause menu."""
+        rail = QWidget()
+        rail.setObjectName("scrollContent")
+        layout = QVBoxLayout(rail)
+        layout.setContentsMargins(0, 6, 0, 6)
+        layout.setSpacing(0)
+        title = QLabel("Seed Generator")
+        title.setObjectName("railTitle")
+        layout.addWidget(title)
+
+        self.rail_layout = layout
+        self.rail_buttons = QButtonGroup(self)
+        for index, menu in enumerate([*self.widgets, self.system_menu]):
+            section_button = QPushButton(button_text(menu.getName()))
+            section_button.setCheckable(True)
+            section_button.setStyleSheet(f"QPushButton:checked {{ background-color: {menu.hue.selected}; color: white; }}")
+            self.rail_buttons.addButton(section_button, index)
+            layout.addWidget(section_button)
+            self.pages.addWidget(menu)
+        self.rail_buttons.idClicked.connect(self.show_section)
+        layout.addStretch()
+
+        scroll_area = QScrollArea()
+        scroll_area.setObjectName("rail")
+        scroll_area.setWidget(rail)
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll_area.setFixedWidth(250)
+        self.rail_area = scroll_area
+        return scroll_area
+
+    def show_section(self, index: int):
+        menu = self.pages.widget(index)
+        self.rail_buttons.button(index).setChecked(True)
+        self.rail_area.ensureWidgetVisible(self.rail_buttons.button(index), 0, 70)
+        self.pages.setCurrentIndex(index)
+        self.main_area.set_hue(menu.hue)
+
+    def controller_action(self, action: str):
+        if action == "b":
+            self.rail_buttons.checkedButton().setFocus(Qt.TabFocusReason)
+        elif action in ("l1", "r1"):
+            count = self.pages.count()
+            self.show_section((self.pages.currentIndex() + (1 if action == "r1" else -1)) % count)
+            self.rail_buttons.checkedButton().setFocus(Qt.TabFocusReason)
+        elif action in ("l2", "r2"):
+            self.pages.currentWidget().next_tab(1 if action == "r2" else -1)
+            self.navigator.focus_first(self.pages.currentWidget().pages.currentWidget())
+        elif action == "x":
+            generate_button = self.pc_button if self.both_button.isHidden() else self.both_button
+            generate_button.click()
+
+    def _build_system_menu(self) -> KH2Submenu:
+        """Everything that isn't a setting of the seed itself."""
+        menu = KH2Submenu("Presets & System", self.settings)
+
+        def add_group(title: str, actions, group_id: str = ""):
+            menu.start_group()
+            for name, action in actions:
+                menu.pending_group.addWidget(button(name, action))
+            menu.end_group(title, group_id=group_id)
+
+        def add_toggle(text: str, checked: bool, tooltip: str) -> QCheckBox:
+            check_box = QCheckBox(text)
+            check_box.setChecked(checked)
+            menu.add_labeled_widget(check_box, "", tooltip)
+            return check_box
+
+        menu.start_column("Presets")
+        add_group("Presets", [
+            ("Load a Preset", self._load_preset),
+            ("Save Settings as New Preset", self._save_preset),
+            ("Import Preset", self._import_preset),
+            ("Pick a Random Preset", self.randomPreset),
+            ("Compare Settings to Preset", self._show_settings_diff),
+            ("Open Preset Folder", self.openPresetFolder),
+        ], group_id="presets")
+        menu.end_column()
+
+        menu.start_column("Share Seed")
+        add_group("Share Seed", [
+            ("Save Seed to Clipboard", self.shareSeed),
+            ("Load Seed from Clipboard", self.receiveSeed),
+            ("Copy Seed Hash Image", self._copy_hash_to_clipboard),
+            ("Seed History", self._show_seed_history),
+        ], group_id="share")
+        menu.start_group()
+        self.markdown_seed_string_toggle = add_toggle(
+            "Format Seed String for Discord", self.markdown_seed_string,
+            "Wraps the seed in a code block when saving it to the clipboard, so that Discord leaves it as it is."
+        )
+        self.markdown_seed_string_toggle.toggled.connect(lambda _: self.update_markdown_seed_string())
+        menu.end_group(group_id="share_options")
+        menu.end_column()
+
+        menu.start_column("Special Seeds")
+        add_group("Daily Seeds", [
+            ("Daily Seed", self.loadDailySeed),
+            ("Hard Daily Seed", self.loadHardDailySeed),
+            ("Boss/Enemy Daily Seed", self.loadDailySeedBE),
+            ("Hard Boss/Enemy Daily Seed", self.loadHardDailySeedBE),
+        ], group_id="daily")
+        add_group("Other", [
+            ("Randomize Settings", self.randoRando),
+            ("Tourney Seeds", self.makeTourneySeeds),
+        ], group_id="other_seeds")
+        menu.end_column()
+
+        menu.start_column("Setup")
+        add_group("Folders", [
+            ("Find Game Folder", self.game_folder_getter),
+            ("Find OpenKH Folder", self.openkh_folder_getter),
+            ("Choose Custom Music Folder", self.custom_music_folder_getter),
+            ("Choose Custom Visuals Folder", self.custom_visuals_folder_getter),
+        ])
+        menu.start_group()
+        self.remember_window_position_action = add_toggle(
+            "Remember Window Size/Position", False, "Opens the window where it was when it was last closed."
+        )
+        self.emu_warning_toggle = add_toggle(
+            "Disable Emulator Warnings", self.disable_emu_warnings,
+            "Skips the reminder about extra setup steps when generating certain seeds for PCSX2."
+        )
+        menu.end_group("Options")
+        system_actions = [("About", self.show_about), ("Quit", self.close)]
         if version.debug_mode():
-            self.config_menu.addSeparator()
-            self.config_menu.addAction("Create Texture Recolor (Dev Only)", self._dev_create_recolor)
-        self.config_menu.addSeparator()
-        self.remember_window_position_action = self.config_menu.addAction('Remember Window Size/Position')
-        self.remember_window_position_action.setCheckable(True)
-        self.emu_warning_toggle = self.config_menu.addAction('Disable Emulator Warnings')
-        self.emu_warning_toggle.setCheckable(True)
-        self.emu_warning_toggle.setChecked(self.disable_emu_warnings)
-        self.config_menu.addSeparator()
+            system_actions.insert(0, ("Create Texture Recolor (Dev Only)", self._dev_create_recolor))
+        add_group("System", system_actions)
+        menu.end_column()
 
-        self.updateAction = None
-        self.update_available.connect(self._add_update_action)
-        # A daemon thread, so that a slow connection doesn't hold up opening or closing the window
-        threading.Thread(target=self._check_for_update, daemon=True).start()
-
-        menu_bar.addMenu(self.seedMenu)
-        menu_bar.addMenu(self.presetMenu)
-
-        self.dailyMenu = QMenu("Daily Seeds")
-        self.dailyMenu.addAction("Load Seed", self.loadDailySeed)
-        self.dailyMenu.addAction("Load Hard Seed", self.loadHardDailySeed)
-        self.dailyMenu.addAction("Load Boss/Enemy Seed", self.loadDailySeedBE)
-        self.dailyMenu.addAction("Load Hard Boss/Enemy Seed", self.loadHardDailySeedBE)
-        menu_bar.addMenu(self.dailyMenu)
-        self.randomizeSettings = menu_bar.addAction("Randomize Settings", self.randoRando)
-
-        self.tourneySeeds = menu_bar.addAction("Tourney Seeds", self.makeTourneySeeds)
-        
-        menu_bar.addMenu(self.config_menu)
-
-        menu_bar.addAction("About", self.show_about)
+        menu.finalizeMenu()
+        return menu
 
     def _check_for_update(self):
         if len(KH2RandomizerGithubReleases().get_update_infos()) > 0:
@@ -404,10 +416,9 @@ class KH2RandomizerApp(QMainWindow):
                 pass  # the window was closed in the meantime
 
     def _add_update_action(self):
-        menu_bar = self.menuBar()
-        self.updateAction = QAction("Update Seed Gen", self)
-        self.updateAction.triggered.connect(self._update_generator)
-        menu_bar.insertAction(menu_bar.actions()[0], self.updateAction)
+        self.updateAction = button("Update Available", self._update_generator)
+        self.updateAction.setStyleSheet(f"QPushButton {{ color: {theme.KhLightGreen}; }}")
+        self.rail_layout.insertWidget(1, self.updateAction)
 
     def _update_generator(self):
         #invoke the updater and exit so the main executable can be replaced
@@ -420,88 +431,74 @@ class KH2RandomizerApp(QMainWindow):
             process = subprocess.Popen([sys.executable, resource_path("updater.py")])
         sys.exit()
 
-    def _build_progress_frame(self) -> QFrame:
-        self.progress_label = QLabel("Progress Placeholder")
-        self.progress_label.setContentsMargins(0, 16, 0, 16)
-        self.progress_label.setStyleSheet(f"background: {theme.KhMediumPurple}; color: {theme.KhLightPurple};")
-        self.progress_label.setAlignment(Qt.AlignCenter)
-        self.progress_label.setFixedWidth(320)
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setTextVisible(False)
+    def _build_top_bar(self) -> QHBoxLayout:
+        layout = QHBoxLayout()
+        layout.setSpacing(10)
 
-        progress_layout = QHBoxLayout()
-        progress_layout.setContentsMargins(0, 0, 8, 0)
-        progress_layout.addWidget(self.progress_label)
-        progress_layout.addWidget(self.progress_bar)
+        self.seedName = QLineEdit()
+        self.seedName.setPlaceholderText("Leave blank for a random seed")
+        self.seedName.setProperty("helpTitle", "Seed Name")
+        self.seedName.setToolTip(
+            "Everyone who uses the same name and the same settings gets the same seed. You can also paste a shared seed here."
+        )
+        layout.addWidget(self.seedName, stretch=1)
+        self.new_seed_button = KH2Submenu.make_icon_button(self._randomize_seed_name, "new-seed", "Random Seed Name")
+        layout.addWidget(self.new_seed_button)
 
-        progress_frame = QFrame()
-        progress_frame.setProperty('cssClass', 'settingsFrame')
-        progress_frame.setStyleSheet(f'QLabel, QFrame[cssClass~="settingsFrame"] {{ background: {theme.KhDarkPurple}; }}')
-        progress_frame.setLayout(progress_layout)
-
-        return progress_frame
-
-    def _build_seed_hash_frame(self) -> QFrame:
+        # Comparing these pictures is how players make sure they all have the same seed
+        hash_button = button("", self._copy_hash_to_clipboard)
+        hash_button.setAccessibleName("Copy Seed Hash")
+        hash_button.setProperty("helpTitle", "Seed Hash")
+        hash_button.setToolTip("Matches for everyone who has the same seed. Choose it to copy it as an image.")
+        hash_button.setFixedSize(7 * 36 + 24, 44)
+        hash_layout = QHBoxLayout(hash_button)
+        hash_layout.setContentsMargins(12, 0, 12, 0)
+        hash_layout.setSpacing(4)
         self.hash_icon_names = []
         self.hash_icon_labels = []
-
-        hash_layout = QHBoxLayout()
-        hash_layout.setContentsMargins(0, 0, 8, 0)
-
-        seed_hash_label = QLabel('Seed Hash')
-        seed_hash_label.setContentsMargins(8, 8, 8, 8)
-        seed_hash_label.setStyleSheet(f"background: {theme.KhMediumBlue}; color: {theme.KhLightBlue};")
-        hash_layout.addWidget(seed_hash_label)
-
         for i in range(7):
             hash_icon_label = QLabel()
-            hash_icon_label.blockSignals(True)
+            hash_icon_label.setFixedSize(32, 32)
+            hash_icon_label.setScaledContents(True)
+            hash_icon_label.setAttribute(Qt.WA_TransparentForMouseEvents)
             self.hash_icon_labels.append(hash_icon_label)
             hash_layout.addWidget(hash_icon_label)
-
-        copy_hash = QPushButton('Copy')
-        copy_hash.clicked.connect(self._copy_hash_to_clipboard)
-        hash_layout.addWidget(copy_hash)
-
-        hash_frame = QFrame()
-        hash_frame.setProperty('cssClass', 'settingsFrame')
-        hash_frame.setStyleSheet(f'QLabel, QFrame[cssClass~="settingsFrame"] {{ background: {theme.KhDarkBlue}; }}')
-        hash_frame.setLayout(hash_layout)
-
         self.clear_hash_icons()
+        layout.addWidget(hash_button)
 
-        return hash_frame
-
-    def _build_generate_seed_frame(self):
-        generate_layout = QHBoxLayout()
-        generate_layout.setContentsMargins(0, 0, 8, 0)
-
-        generate_label = QLabel('Seed Generation')
-        generate_label.setContentsMargins(8, 8, 8, 8)
-        generate_label.setStyleSheet(f"background: {theme.KhMediumRed}; color: {theme.KhLightRed};")
-        generate_layout.addWidget(generate_label)
-
-        self.emu_button = QPushButton("Generate Seed (PCSX2)")
-        self.emu_button.clicked.connect(lambda: self.makeSeed("PCSX2"))
-        generate_layout.addWidget(self.emu_button, stretch=1)
+        self.emu_button = button("PCSX2", lambda: self.makeSeed("PCSX2"))
+        self.emu_button.setToolTip("Generates a seed for PCSX2. These settings need a separate seed for each platform.")
+        self.pc_button = button("Generate PC", lambda: self.makeSeed("PC"))
+        self.pc_button.setToolTip("Generates a seed for PC. These settings need a separate seed for each platform.")
+        self.both_button = button("Generate", lambda: self.makeSeed("Both"))
+        self.both_button.setToolTip("Generates a seed that works on both PC and PCSX2.")
+        for generate_button in (self.emu_button, self.pc_button, self.both_button):
+            set_css_class(generate_button, "primary")
+            generate_button.setProperty("helpTitle", "Generate Seed")
+            layout.addWidget(generate_button)
         self.emu_button.setVisible(False)
-
-        self.pc_button = QPushButton("Generate Seed (PC)")
-        self.pc_button.clicked.connect(lambda: self.makeSeed("PC"))
-        generate_layout.addWidget(self.pc_button, stretch=1)
         self.pc_button.setVisible(False)
+        return layout
 
-        self.both_button = QPushButton("Generate Seed (PC/PCSX2)")
-        self.both_button.clicked.connect(lambda: self.makeSeed("Both"))
-        generate_layout.addWidget(self.both_button, stretch=1)
-
-        generate_frame = QFrame()
-        generate_frame.setProperty('cssClass', 'settingsFrame')
-        generate_frame.setStyleSheet(f'QLabel, QFrame[cssClass~="settingsFrame"] {{ background: {theme.KhDarkRed}; }}')
-        generate_frame.setLayout(generate_layout)
-        return generate_frame
+    def _build_progress_bar(self) -> QHBoxLayout:
+        layout = QHBoxLayout()
+        layout.setSpacing(16)
+        self.progress_label = QLabel()
+        self.progress_label.setStyleSheet("color: #d9c3ec;")
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setTextVisible(False)
+        self.spoiler_log = QCheckBox("Make Spoiler Log")
+        self.spoiler_log.setCheckState(Qt.Checked)
+        layout.addWidget(self.progress_label)
+        layout.addWidget(self.progress_bar, stretch=1)
+        layout.addWidget(self.spoiler_log)
+        return layout
 
     def closeEvent(self, e):
+        super().closeEvent(e)
+        if not e.isAccepted():
+            return
+
         settings_json = self.settings.settings_json(include_private=True)
         with open(os.path.join(appconfig.AUTOSAVE_FOLDER, 'auto-save.json'), 'w') as presetData:
             presetData.write(json.dumps(settings_json, indent=4, sort_keys=True))
@@ -527,8 +524,6 @@ class KH2RandomizerApp(QMainWindow):
         else:
             appconfig.remove_app_config('markdown_seed_string')
 
-        e.accept()
-
     def resetSettings(self):
         try:
             # Attempt to use the bundled starter preset
@@ -550,9 +545,7 @@ class KH2RandomizerApp(QMainWindow):
             starter_settings_preset = presets.bundled_starter_preset()
             starter_settings_json = starter_settings_preset.settings_json()
         except SettingsException:
-            message = QMessageBox(text="Unable to load base settings for daily seeds.")
-            message.setWindowTitle('KH2 Seed Generator - Daily Seed')
-            message.exec()
+            show_alert("Unable to load base settings for daily seeds.", title="Daily Seed")
             return
 
         self.seedName.setText(self.dailySeedName)
@@ -596,9 +589,7 @@ class KH2RandomizerApp(QMainWindow):
 
         self.fixSeedName()
 
-        message = QMessageBox(text=mod_string)
-        message.setWindowTitle('KH2 Seed Generator - Daily Seed')
-        message.exec()
+        show_alert(mod_string, title="Daily Seed")
 
     def loadDailySeed(self):
         self.dailySeedHandler(difficulty="easy")
@@ -624,9 +615,7 @@ class KH2RandomizerApp(QMainWindow):
             self.makeSeed(seed_platform)
             self.num_tourney_seeds = 0
 
-            message = QMessageBox(text=f"Done making seeds")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert("Done making seeds")
 
     def fixSeedName(self):
         new_string = re.sub(r'[^a-zA-Z0-9]', '', self.seedName.text())
@@ -645,9 +634,7 @@ class KH2RandomizerApp(QMainWindow):
                 )
                 self.apply_shared_seed(shared_seed)
             except ShareStringException as exception:
-                message = QMessageBox(text=exception.message)
-                message.setWindowTitle("KH2 Seed Generator")
-                message.exec()
+                show_alert(exception.message)
         else:
             self.make_rando_settings()
 
@@ -755,9 +742,7 @@ class KH2RandomizerApp(QMainWindow):
     def makeSeed(self,platform):
         self.fixSeedName()
         if self.num_tourney_seeds>0:
-            message = QMessageBox(text="Tourney Mode in Use. Spoiler will be generated outside the zip, and cosmetics disabled.")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert("Tourney Mode in Use. Spoiler will be generated outside the zip, and cosmetics disabled.")
             # disable all cosmetics, generate a spoiler log, but don't put it in the zip
             extra_data = ExtraConfigurationData(platform=platform, tourney=True, custom_cosmetics_executables=[],disable_emu_warning=self.disable_emu_warnings)
             self.genTourneySeeds(extra_data)
@@ -773,7 +758,7 @@ class KH2RandomizerApp(QMainWindow):
             if rando_settings is not None:
                 _seed_name = rando_settings.random_seed
                 _settings_snapshot = self.settings.settings_json(include_private=True)
-                worker = GenerateSeedWorker(self, rando_settings, extra_data)
+                worker = GenerateSeedWorker(rando_settings, extra_data)
                 worker.finished.connect(
                     lambda _, sn=_seed_name, ss=_settings_snapshot:
                         seedHistory.save_seed_to_history(sn, ss)
@@ -791,10 +776,7 @@ class KH2RandomizerApp(QMainWindow):
         if self.progress is not None:
             self.progress.close()
         self.progress = None
-        message = QMessageBox(text=str(repr(failure)))
-        message.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        message.setWindowTitle("Seed Generation Error")
-        message.exec()
+        show_alert(repr(failure), title="Seed Generation Error")
         if not isinstance(failure,RandomizerExceptions):
             raise failure
 
@@ -802,16 +784,12 @@ class KH2RandomizerApp(QMainWindow):
         self.tourney_seed_path.mkdir(parents=True, exist_ok=True)
 
         self.tourney_spoilers = TourneySeedSaver(self.tourney_seed_path,self.tourney_name)
-        self.progress = QProgressDialog(f"Creating seeds...","Cancel",0,self.num_tourney_seeds,self)
-        self.progress.setMinimumDuration(50)
-        self.progress.setWindowTitle("Making your seeds, please wait...")
-        self.progress.setCancelButton(None)
-        self.progress.setModal(True)
-        self.progress.forceShow()
+        self.progress = ProgressPanel(
+            "Creating seeds...", "Making your seeds, please wait...", maximum=self.num_tourney_seeds
+        )
+        self.progress.start()
         for seed_number in range(0,self.num_tourney_seeds):
-            self.progress.setValue(seed_number)
-            self.progress.setLabelText(f"Seed {seed_number+2}") # dialog updates are offset by one seed, so making display correct
-            self.progress.show()
+            self.progress.set_progress(seed_number, f"Seed {seed_number + 1} of {self.num_tourney_seeds}")
             seed_name = random_seed_name(unseeded_rng)
             self.seedName.setText(seed_name)
             tourney_rando_settings = self.make_rando_settings()
@@ -830,34 +808,21 @@ class KH2RandomizerApp(QMainWindow):
         self.all_presets.extend(user_presets)
         self.all_presets.extend(bundled_presets)
 
-        menu = self.loadPresetsMenu
-        menu.clear()
-        if user_presets:
-            for user_preset in user_presets:
-                menu.addAction(user_preset.display_name, self._make_apply_preset(user_preset))
-            menu.addSeparator()
-        for bundled_preset in bundled_presets:
-            menu.addAction(bundled_preset.display_name, self._make_apply_preset(bundled_preset))
-
-    def _make_apply_preset(self, preset: SettingsPreset):
-        return lambda: self._use_preset(preset)
+    def _load_preset(self):
+        index = choose("Load a Preset", [preset.display_name for preset in self.all_presets])
+        if index is not None:
+            self._use_preset(self.all_presets[index])
 
     def _save_preset(self):
-        if presets.prompt_save_preset(self, self.settings):
+        if presets.prompt_save_preset(self.settings):
             self._reload_presets()
 
     def _import_preset(self):
-        preset_name = presets.prompt_import_preset(self)
+        preset_name = presets.prompt_import_preset()
         if preset_name is not None:
             self._reload_presets()
 
-            response = QMessageBox.question(
-                self,
-                "Presets",
-                f"Preset [{preset_name}] imported.\n\nUse it now?",
-                QMessageBox.Yes, QMessageBox.No
-            )
-            if response == QMessageBox.Yes:
+            if confirm(f"Preset [{preset_name}] imported.\n\nUse it now?", title="Presets"):
                 preset = next((p for p in self.all_presets if p.display_name == preset_name), None)
                 if preset is None:
                     raise SettingsException(f"Preset {preset_name} not found")
@@ -903,7 +868,7 @@ class KH2RandomizerApp(QMainWindow):
         return None,None
 
     def openPresetFolder(self):
-        platformutils.open_folder(appconfig.settings_presets_folder())
+        show_folder(appconfig.settings_presets_folder())
 
     def _use_preset(self, preset: SettingsPreset):
         self.recalculate = False
@@ -919,9 +884,7 @@ class KH2RandomizerApp(QMainWindow):
             output_text = f"```\n{output_text}\n```"
 
         QApplication.clipboard().setText(output_text)
-        message = QMessageBox(text="Copied seed to clipboard")
-        message.setWindowTitle("KH2 Seed Generator")
-        message.exec()
+        show_alert("Copied seed to clipboard")
 
     def createSharedString(self):
         self.fixSeedName()
@@ -949,9 +912,7 @@ class KH2RandomizerApp(QMainWindow):
             )
             self.apply_shared_seed(shared_seed)
         except ShareStringException as exception:
-            message = QMessageBox(text=exception.message)
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert(exception.message)
 
     def apply_shared_seed(self, shared_seed: SharedSeed):
         # clear hash icons when loading a seed from clipboard
@@ -963,14 +924,11 @@ class KH2RandomizerApp(QMainWindow):
 
             self.seedName.setDisabled(True)
             self.seedName.setHidden(True)
+            self.new_seed_button.setHidden(True)
             self.spoiler_log.setDisabled(True)
 
-            menu_bar = self.menuBar()
-            menu_bar.removeAction(self.seedMenu.menuAction())
-            menu_bar.removeAction(self.presetMenu.menuAction())
-            menu_bar.removeAction(self.dailyMenu.menuAction())
-            menu_bar.removeAction(self.randomizeSettings)
-            menu_bar.removeAction(self.tourneySeeds)
+            for group_id in ("presets", "share", "share_options", "daily", "other_seeds"):
+                self.system_menu.set_group_visibility(group_id, False)
 
             for w in self.widgets:
                 if not isinstance(w, CosmeticsMenu):
@@ -996,13 +954,9 @@ class KH2RandomizerApp(QMainWindow):
             print(post_shared_seed.settings_string)
             print(shared_seed.settings_string)
             print(post_shared_seed.settings_string != shared_seed.settings_string)
-            message = QMessageBox(text="There was an error getting the correct settings, try restarting the generator and trying again. If that fails, ask for the zip from the sharer.")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert("There was an error getting the correct settings, try restarting the generator and trying again. If that fails, ask for the zip from the sharer.")
         else:
-            message = QMessageBox(text=receipt_msg)
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert(receipt_msg)
 
     def game_folder_getter(self):
         if configui.game_folder_getter():
@@ -1024,8 +978,7 @@ class KH2RandomizerApp(QMainWindow):
         self.markdown_seed_string = self.markdown_seed_string_toggle.isChecked()
 
     def show_about(self):
-        dialog = AboutDialog(self)
-        dialog.exec()
+        AboutDialog().exec()
 
     def _show_seed_history(self):
         def load_settings(seed_name: str, settings_json: dict):
@@ -1037,12 +990,10 @@ class KH2RandomizerApp(QMainWindow):
             self.recalculate = True
             self.get_num_enabled_locations()
 
-        dialog = SeedHistoryDialog(self, on_load_settings=load_settings)
-        dialog.exec()
+        SeedHistoryDialog(on_load_settings=load_settings).exec()
 
     def _show_settings_diff(self):
-        dialog = SettingsDiffDialog(self, self.settings)
-        dialog.exec()
+        SettingsDiffDialog(self.settings).exec()
 
     @staticmethod
     def _dev_create_recolor():
@@ -1052,79 +1003,56 @@ class KH2RandomizerApp(QMainWindow):
 def main():
     cleanup_previous_install()
     platformutils.initialize_application_data_directory()
-    platformutils.prepare_qt_environment()
     app = QApplication([])
 
     QtGui.QFontDatabase.addApplicationFont(resource_path('static/KHMenu.otf'))
+    app.setStyleSheet(theme.stylesheet())
 
     logger.initialize_logging()
 
     window = KH2RandomizerApp()
 
-    stylesheet = app.styleSheet()
-    with open(resource_path('UI/stylesheet.css')) as file:
-        css_resources = {
-            "background-primary": theme.BackgroundPrimary,
-            "background-dark": theme.BackgroundDark,
-            "link-color": theme.LinkColor,
-            "selection-color": theme.SelectionColor,
-            "selection-border-color": theme.SelectionBorderColor,
-            "ability-on": Path(resource_path("static/icons/misc/ability-on.png")).as_posix(),
-            "down-arrow": Path(resource_path("static/icons/misc/arrow-down.png")).as_posix(),
-            "up-arrow": Path(resource_path("static/icons/misc/arrow-up.png")).as_posix(),
-        }
-        app.setStyleSheet((stylesheet + file.read().format(**os.environ)) % css_resources)
+    window_position = appconfig.read_app_config().get('window_position')
+    window.remember_window_position_action.setChecked(window_position is not None)
+    if window_position is not None and not platformutils.in_gamescope():
+        window.resize(window_position['width'], window_position['height'])
+        window.move(window_position['x'], window_position['y'])
+        window.show()
+    else:
+        window.show_for_screen(1400, 900)
 
-    extracted_data_path = Path("extracted_data/version.txt")
-    data_version = "None"
-    if extracted_data_path.is_file():
-        with open(extracted_data_path.absolute(), "r") as f:
-            data_version = f.read().strip()
-    if data_version != EXTRACTED_DATA_UPDATE_VERSION:
-        progress = QProgressDialog(f"Checking for data files...", "Cancel", 0, 0, None)
-        progress.setWindowTitle("First Time Data Extraction...")
-        progress.setCancelButton(None)
-        progress.setModal(True)
-        progress.show()
-        # we need to extract the zip
-        path_to_zip = resource_path("extracted_data.zip")
-        with zipfile.ZipFile(path_to_zip,'r') as zip_ref:
-            zip_ref.extractall(".")
-        progress.close()
+    extract_data_files()
 
     window.recalculate = True
     try:
         window.get_num_enabled_locations()
     except (SettingsException,ValueError):
         window.resetSettings()
-        pass
-    window.show()
-
-    app_config = appconfig.read_app_config()
-
-    if 'window_position' in app_config:
-        window.remember_window_position_action.setChecked(True)
-        window_position = app_config['window_position']
-        window.resize(window_position['width'], window_position['height'])
-        window.move(window_position['x'], window_position['y'])
-    else:
-        window.remember_window_position_action.setChecked(False)
-        screen_geometry = window.screen().geometry()
-        top_left = screen_geometry.topLeft()
-        bottom_right = screen_geometry.bottomRight()
-        screen_width = bottom_right.x() - top_left.x()
-        screen_height = bottom_right.y() - top_left.y()
-
-        # This is basically the best effort to get the window sized such that there aren't any scrollbars.
-        # It might need to get updated over time if any of the tabs gets any bigger.
-        # As of when this was written, 1400x900 fits everything other than when progression hints is turned on.
-        # If the screen is smaller than that, try to make it big enough without going full width/height.
-        window.resize(min(1400, screen_width - 64), min(900, screen_height - 64))
-
-        center = screen_geometry.center()
-        window.move(center.x() - window.width() / 2, center.y() - window.height() / 2)
 
     sys.exit(app.exec())
+
+
+def extract_data_files():
+    """Extracts the bundled data files if they're missing or from another version."""
+    extracted_data_path = Path("extracted_data/version.txt")
+    data_version = "None"
+    if extracted_data_path.is_file():
+        with open(extracted_data_path.absolute(), "r") as f:
+            data_version = f.read().strip()
+    if data_version == EXTRACTED_DATA_UPDATE_VERSION:
+        return
+
+    with zipfile.ZipFile(resource_path("extracted_data.zip"),'r') as zip_ref:
+        files = zip_ref.infolist()
+        progress = ProgressPanel("Setting up data files...", "First Time Data Extraction", maximum=len(files))
+        progress.start()
+        try:
+            for index, file in enumerate(files):
+                zip_ref.extract(file, ".")
+                if index % 50 == 0:
+                    progress.set_progress(index)
+        finally:
+            progress.close()
 
 
 if __name__ == "__main__":

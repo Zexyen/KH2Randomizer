@@ -1,16 +1,16 @@
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QColor, QBrush
+from PySide6.QtGui import QColor, QBrush
 from PySide6.QtWidgets import (
-    QDialog, QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QTableWidget,
-    QTableWidgetItem, QHeaderView, QLabel, QPushButton
+    QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QLabel
 )
 
 import Class.seedSettings as seed_settings_module
 from Class.seedSettings import SeedSettings, SettingGroup
-from Module.resources import resource_path
 from UI import presets, theme
+from UI.qtlib import ComboBox, OptionRow
+from UI.shell import Panel
 
 
 def _human_readable(setting, value) -> str:
@@ -44,21 +44,20 @@ def _compute_diff(current: SeedSettings, preset_json: dict) -> list[tuple[Settin
     return diffs
 
 
-class SettingsDiffDialog(QDialog):
+class SettingsDiffDialog(Panel):
+    panel_width = 1000
+    scrolls = False
 
-    def __init__(self, parent: Optional[QWidget], current_settings: SeedSettings):
-        super().__init__(parent)
+    def __init__(self, current_settings: SeedSettings):
+        super().__init__()
         self.current_settings = current_settings
         self.setWindowTitle("Compare Settings to Preset")
-        self.setWindowIcon(QIcon(resource_path("Module/icon.png")))
-        self.setMinimumWidth(800)
-        self.setMinimumHeight(500)
 
         self._all_presets: list[presets.SettingsPreset] = (
             presets.list_bundled_presets() + presets.list_user_presets()
         )
 
-        self.preset_combo = QComboBox()
+        self.preset_combo = ComboBox()
         for p in self._all_presets:
             label = f"[Bundled] {p.display_name}" if p.bundled else p.display_name
             self.preset_combo.addItem(label)
@@ -75,45 +74,12 @@ class SettingsDiffDialog(QDialog):
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setAlternatingRowColors(True)
-        self.table.setStyleSheet(f"""
-            QTableWidget {{
-                background-color: {theme.BackgroundDark};
-                alternate-background-color: {theme.BackgroundPrimary};
-                color: white;
-                gridline-color: {theme.BackgroundPrimary};
-                border: none;
-            }}
-            QTableWidget::item {{
-                padding: 4px 8px;
-                border: none;
-            }}
-            QTableWidget::item:selected {{
-                background-color: {theme.SelectionColor};
-                border: 1px solid {theme.SelectionBorderColor};
-                color: white;
-            }}
-            QHeaderView::section {{
-                background-color: {theme.KhMediumBlue};
-                color: {theme.KhLightBlue};
-                padding: 4px 8px;
-                border: none;
-                font-family: KHMenu;
-                font-size: 14px;
-            }}
-        """)
-
-        close_button = QPushButton("Close")
-        close_button.clicked.connect(self.accept)
-
-        combo_layout = QHBoxLayout()
-        combo_layout.addWidget(QLabel("Compare against preset:"))
-        combo_layout.addWidget(self.preset_combo, stretch=1)
+        self.table.verticalHeader().hide()
 
         layout = QVBoxLayout()
-        layout.addLayout(combo_layout)
+        layout.addWidget(OptionRow(self.preset_combo, "Compare against preset", wide=True))
         layout.addWidget(self.status_label)
         layout.addWidget(self.table)
-        layout.addWidget(close_button, alignment=Qt.AlignRight)
         self.setLayout(layout)
 
         if self._all_presets:

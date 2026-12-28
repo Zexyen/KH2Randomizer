@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QPushButton
 
 from Class import seedSettings
 from Class.seedSettings import SeedSettings
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.worker import BossEnemyZipWorker
 
@@ -12,21 +13,24 @@ from UI.worker import BossEnemyZipWorker
 class BossEnemyMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings, seed_name_getter: Callable[[], str]):
-        super().__init__(title='Boss/Enemy', settings=settings)
+        super().__init__(title='Boss/Enemy', settings=settings, hue=theme.PURPLE)
         self.seed_name_getter = seed_name_getter
 
-        self.start_column()
+        self.start_column("Bosses")
         self.start_group()
         for setting in seedSettings.boss_settings:
             self.add_option(setting.name)
         self.end_group('Bosses')
         self.end_column()
 
-        self.start_column()
+        self.start_column("Enemies")
         self.start_group()
         for setting in seedSettings.enemy_settings:
             self.add_option(setting.name)
         self.end_group('Enemies')
+        self.end_column()
+
+        self.start_column("Boss/Enemy-Only Mod")
         self.start_group()
         boss_enemy_mod_button_ps2 = QPushButton('Generate Boss/Enemy-Only Mod (PCSX2)')
         boss_enemy_mod_button = QPushButton('Generate Boss/Enemy-Only Mod (PC)')
@@ -47,5 +51,5 @@ class BossEnemyMenu(KH2Submenu):
         self.finalizeMenu()
 
     def _make_boss_enemy_only_mod(self, platform: str):
-        worker = BossEnemyZipWorker(self, self.seed_name_getter(), self.settings, platform)
+        worker = BossEnemyZipWorker(self.seed_name_getter(), self.settings, platform)
         worker.start()

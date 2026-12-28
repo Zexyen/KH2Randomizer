@@ -5,13 +5,15 @@ import string
 from pathlib import Path
 from typing import Any, Optional
 
-from PySide6.QtWidgets import QWidget, QInputDialog, QLineEdit, QMessageBox, QDialog, QGridLayout, QListWidget, \
-    QPushButton, QFileDialog
+from PySide6.QtWidgets import QCheckBox
 
 from Class.exceptions import SettingsException
 from Class.seedSettings import SeedSettings
 from Module import appconfig
 from Module.resources import resource_path
+from UI.panels import choose_file, prompt_text
+from UI.qtlib import FlowGrid, OptionRow, button, button_text, show_alert
+from UI.shell import Panel
 
 
 class SettingsPreset:
@@ -81,20 +83,17 @@ def bundled_starter_preset() -> SettingsPreset:
         return preset
 
 
-def prompt_save_preset(parent: QWidget, settings: SeedSettings) -> bool:
+def prompt_save_preset(settings: SeedSettings) -> bool:
     """Prompts the user to save the current preset. Returns true if saved."""
-    message = "Enter a name for your preset"
-    preset_name, ok = QInputDialog.getText(parent, "New Preset", message, QLineEdit.EchoMode.Normal)
-    if not ok:
+    preset_name = prompt_text("Name Your Preset")
+    if preset_name is None:
         return False
 
     valid_chars = "-_.() %s%s" % (string.ascii_letters, string.digits)
     preset_name = "".join(c for c in preset_name if c in valid_chars)
 
     if preset_name in set(p.display_name for p in list_bundled_presets()):
-        message = QMessageBox(text=f"The name [{preset_name}] is already in use by a bundled preset.")
-        message.setWindowTitle("KH2 Seed Generator")
-        message.exec()
+        show_alert(f"The name [{preset_name}] is already in use by a bundled preset.")
         return False
 
     with open(appconfig.settings_presets_folder() / f"{preset_name}.json", "w") as preset_file:
@@ -103,17 +102,14 @@ def prompt_save_preset(parent: QWidget, settings: SeedSettings) -> bool:
     return True
 
 
-def prompt_import_preset(parent: QWidget) -> Optional[str]:
+def prompt_import_preset() -> Optional[str]:
     """Prompts the user to import a preset. Returns the preset name if imported, or None if not."""
-    chosen_file, _ = QFileDialog.getOpenFileName(parent, filter="Settings Preset (*.json)")
-    if chosen_file:
-        preset_file = Path(chosen_file)
+    preset_file = choose_file("Import Preset", "Settings Preset (*.json)")
+    if preset_file is not None:
         preset_name = preset_file.stem
 
         if preset_name in set(p.display_name for p in list_bundled_presets()):
-            message = QMessageBox(text=f"The name [{preset_name}] is already in use by a bundled preset.")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert(f"The name [{preset_name}] is already in use by a bundled preset.")
             return None
 
         shutil.copy2(preset_file, appconfig.settings_presets_folder())
@@ -122,43 +118,27 @@ def prompt_import_preset(parent: QWidget) -> Optional[str]:
         return None
 
 
-class RandomPresetDialog(QDialog):
+class RandomPresetDialog(Panel):
+    panel_width = 900
 
     def __init__(self, preset_list: list[SettingsPreset]):
-        super().__init__()
+        super().__init__("Randomly Pick a Preset")
         self.preset_list = preset_list
-        self.setWindowTitle("Randomly Pick a Preset")
-        self.setMinimumWidth(800)
-        self.setMinimumHeight(500)
 
-        box = QGridLayout()
+        layout = FlowGrid(column_width=360)
+        self.check_boxes = [QCheckBox(button_text(preset.display_name)) for preset in preset_list]
+        for check_box in self.check_boxes:
+            layout.addWidget(OptionRow(check_box))
+        self.setLayout(layout)
 
-        self.preset_list_widget = QListWidget(self)
-        self.preset_list_widget.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
-        for preset in preset_list:
-            self.preset_list_widget.addItem(preset.display_name)
-
-        select_all_button = QPushButton("Select All Presets")
-        select_all_button.clicked.connect(self._select_all_presets_from_list)
-
-        cancel_button = QPushButton("Cancel")
-        choose_button = QPushButton("Randomly Pick From Selected Presets")
-        cancel_button.clicked.connect(self.reject)
-        choose_button.clicked.connect(self.accept)
-
-        box.addWidget(self.preset_list_widget, 0, 0)
-        box.addWidget(choose_button, 0, 1)
-        box.addWidget(select_all_button, 1, 0)
-        box.addWidget(cancel_button, 1, 1)
-
-        self.setLayout(box)
+        self.footer = [
+            button("Pick From Selected", self.accept),
+            button("Select All", self._select_all_presets_from_list),
+        ]
 
     def _select_all_presets_from_list(self):
-        for index in range(self.preset_list_widget.count()):
-            self.preset_list_widget.item(index).setSelected(True)
+        for check_box in self.check_boxes:
+            check_box.setChecked(True)
 
     def save(self) -> list[SettingsPreset]:
-        result: list[SettingsPreset] = []
-        for index in self.preset_list_widget.selectedIndexes():
-            result.append(self.preset_list[index.row()])
-        return result
+        return [preset for preset, check_box in zip(self.preset_list, self.check_boxes) if check_box.isChecked()]

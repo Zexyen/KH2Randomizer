@@ -5,15 +5,17 @@ from typing import Optional
 import numpy
 from PIL import Image
 from PySide6.QtGui import Qt
-from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QLineEdit, QHBoxLayout, QSpinBox, QCheckBox
+from PySide6.QtWidgets import QGridLayout, QLabel, QLineEdit, QHBoxLayout, QSpinBox, QCheckBox
 from numpy import ndarray
 
 from Module.cosmeticsmods.image import rgb_to_mask
 from Module.cosmeticsmods.texture import make_matching_conditions, recolor_image, RecolorDefinition, TextureRecolorizer
 from UI.qtlib import button
+from UI.shell import Panel
 
 
-class DevCreateRecolorDialog(QDialog):
+class DevCreateRecolorDialog(Panel):
+    panel_width = 1260
 
     def __init__(self):
         super().__init__()
@@ -131,8 +133,6 @@ class DevCreateRecolorDialog(QDialog):
         hbox.addLayout(image_grid)
 
         self.setLayout(hbox)
-        self.setMinimumWidth(1200)
-        self.setMinimumHeight(800)
 
         self._do_preview()
 

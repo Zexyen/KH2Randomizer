@@ -1,44 +1,39 @@
-from typing import Optional
-
-from PySide6.QtGui import QPixmap, QIcon, Qt
-from PySide6.QtWidgets import QDialog, QWidget, QVBoxLayout, QLabel
+from PySide6.QtGui import QPixmap, Qt
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from Module.resources import resource_path
 from Module.version import LOCAL_UI_VERSION
-from UI import theme
+from UI.panels import open_link
+from UI.qtlib import button
+from UI.shell import Panel
 
 
-class AboutDialog(QDialog):
+class AboutDialog(Panel):
+    panel_width = 620
 
-    def __init__(self, parent: Optional[QWidget]):
-        super().__init__(parent)
-
-        self.setWindowTitle("About")
-        self.setWindowIcon(QIcon(resource_path("Module/icon.png")))
+    def __init__(self):
+        super().__init__("About")
 
         header_label = QLabel()
         header_label.setPixmap(QPixmap(resource_path("static/icons/misc/randomizer-header.png")))
 
-        aboutText = f'''
-        Kingdom Hearts II Randomizer Seed Generator<br>
-        Version {LOCAL_UI_VERSION}<br>
-        Created by Equations19, Thundrio, Tommadness, and ZakTheRobot<br><br>
-
-        Thank you to all contributors, testers, and advocates.<br><br><br>
-
-
-        Randomizer Information<br><br>
-        <a href="https://tommadness.github.io/KH2Randomizer" style="color: {theme.LinkColor}">Website</a><br>
-        <a href="https://github.com/tommadness/KH2Randomizer" style="color: {theme.LinkColor}">GitHub</a><br>
-        <a href="https://discord.gg/KH2FMRando" style="color: {theme.LinkColor}">Discord</a><br>
-        <a href="https://github.com/tommadness/KH2Randomizer#acknowledgements" style="color: {theme.LinkColor}">Acknowledgements</a><br><br>
-        '''
-        message = QLabel(aboutText)
-        message.setTextFormat(Qt.RichText)
-        message.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        message.setOpenExternalLinks(True)
+        message = QLabel(
+            "Kingdom Hearts II Randomizer Seed Generator\n"
+            f"Version {LOCAL_UI_VERSION}\n\n"
+            "Created by Equations19, Thundrio, Tommadness, and ZakTheRobot\n\n"
+            "Thank you to all contributors, testers, and advocates."
+        )
+        message.setWordWrap(True)
 
         layout = QVBoxLayout()
         layout.addWidget(header_label, alignment=Qt.AlignHCenter)
         layout.addWidget(message)
+        for name, url in [
+            ("Website", "https://tommadness.github.io/KH2Randomizer"),
+            ("GitHub", "https://github.com/tommadness/KH2Randomizer"),
+            ("Discord", "https://discord.gg/KH2FMRando"),
+            ("Acknowledgements", "https://github.com/tommadness/KH2Randomizer#acknowledgements"),
+        ]:
+            layout.addWidget(button(name, lambda link=url: open_link(link)))
+        layout.addStretch()
         self.setLayout(layout)

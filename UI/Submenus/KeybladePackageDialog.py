@@ -5,8 +5,7 @@ from typing import Optional
 
 from PIL import Image
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QDialog, QLineEdit, QVBoxLayout, QFileDialog, QHBoxLayout, \
-    QWidget, QLabel
+from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QHBoxLayout, QWidget, QLabel
 
 from Class.seedSettings import SeedSettings
 from Module import appconfig
@@ -14,21 +13,18 @@ from Module.cosmeticsmods.keyblade import KeybladePathVariants, KeybladeModelVar
 from Module.cosmeticsmods.keyblademod import ImportableKeyblade, KeybladeModParser, KeybladeMod
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.keybladeworker import ImportModKeybladesWorker
-from UI.qtlib import button, show_alert, clear_layout, layout_widget
+from UI.panels import choose_file, choose_folder
+from UI.qtlib import button, show_alert, clear_layout
+from UI.shell import Panel
 
 
 class PackageKeybladeMenu(KH2Submenu):
 
     def _browse(self, field: QLineEdit, file_filter: str, directory: bool = False):
-        file_dialog = QFileDialog(self)
-        if directory:
-            chosen_dir = file_dialog.getExistingDirectory()
-            if chosen_dir is not None and chosen_dir != "":
-                field.setText(chosen_dir)
-        else:
-            outfile_name, _ = file_dialog.getOpenFileName(self, filter=file_filter)
-            if outfile_name is not None and outfile_name != "":
-                field.setText(outfile_name)
+        title = field.property("helpTitle")
+        chosen = choose_folder(title) if directory else choose_file(title, file_filter)
+        if chosen is not None:
+            field.setText(str(chosen))
 
     def _add_browseable(
             self,
@@ -38,27 +34,25 @@ class PackageKeybladeMenu(KH2Submenu):
             file_filter: str = "",
             directory: bool = False,
     ):
+        field.setProperty("helpTitle", label_text)
         hbox = QHBoxLayout()
-        field.setFixedWidth(600)
+        hbox.setContentsMargins(0, 0, 0, 0)
         hbox.addWidget(field)
         hbox.addWidget(button("Browse", lambda: self._browse(field, file_filter, directory)))
         wrapper = QWidget()
         wrapper.setLayout(hbox)
-        self.add_labeled_widget(wrapper, label_text, tooltip)
+        self.add_labeled_widget(wrapper, label_text, tooltip, wide=True)
 
     def __init__(self, settings: SeedSettings):
         super().__init__("Package", settings)
 
         key_name = QLineEdit("")
-        key_name.setFixedWidth(600)
         self.key_name = key_name
 
         author = QLineEdit("")
-        author.setFixedWidth(600)
         self.author = author
 
         source = QLineEdit("")
-        source.setFixedWidth(600)
         self.source = source
 
         remastered_itempic = QLineEdit()
@@ -75,9 +69,9 @@ class PackageKeybladeMenu(KH2Submenu):
         self.start_column()
 
         self.start_group()
-        self.add_labeled_widget(key_name, "Keyblade Name*", tooltip="Name of the keyblade (required).")
-        self.add_labeled_widget(author, "Author", tooltip="Author/designer for attribution (included in metadata).")
-        self.add_labeled_widget(source, "Source", tooltip="Link to the source for the keyblade assets, if any.")
+        self.add_labeled_widget(key_name, "Keyblade Name*", tooltip="Name of the keyblade (required).", wide=True)
+        self.add_labeled_widget(author, "Author", tooltip="Author/designer for attribution (included in metadata).", wide=True)
+        self.add_labeled_widget(source, "Source", tooltip="Link to the source for the keyblade assets, if any.", wide=True)
         self.end_group("Basic")
 
         self.start_group()
@@ -299,18 +293,18 @@ class PackageKeybladeMenu(KH2Submenu):
         show_alert(f"Created [{packaged_file}].", title="Package Keyblade")
 
 
-class KeybladePackageDialog(QDialog):
+class KeybladePackageDialog(Panel):
+    panel_width = 1200
+    scrolls = False
 
-    def __init__(self, parent: QWidget, settings: SeedSettings):
-        super().__init__(parent)
+    def __init__(self, settings: SeedSettings):
+        super().__init__()
         self.setWindowTitle("Package External Keyblade")
 
         vbox = QVBoxLayout()
         vbox.addWidget(PackageKeybladeMenu(settings))
 
         self.setLayout(vbox)
-        self.setMinimumWidth(1200)
-        self.setMinimumHeight(800)
 
 
 class KeybladeModImportMenu(KH2Submenu):
@@ -318,21 +312,22 @@ class KeybladeModImportMenu(KH2Submenu):
     def _browse(self, field: QLineEdit):
         openkh_path = appconfig.read_openkh_path()
         if openkh_path is None:
-            chosen_dir = QFileDialog.getExistingDirectory(self)
+            chosen_dir = choose_folder("Keyblade Mod Folder")
         else:
             mods_path = openkh_path / "mods" / "kh2"
-            chosen_dir = QFileDialog.getExistingDirectory(self, dir=str(mods_path))
-        if chosen_dir != "":
-            field.setText(chosen_dir)
+            chosen_dir = choose_folder("Keyblade Mod Folder", mods_path)
+        if chosen_dir is not None:
+            field.setText(str(chosen_dir))
 
     def _add_browseable(self, label_text: str, field: QLineEdit, tooltip: str):
+        field.setProperty("helpTitle", label_text)
         hbox = QHBoxLayout()
-        field.setFixedWidth(600)
+        hbox.setContentsMargins(0, 0, 0, 0)
         hbox.addWidget(field)
         hbox.addWidget(button("Browse", lambda: self._browse(field)))
-        wrapper = layout_widget()
+        wrapper = QWidget()
         wrapper.setLayout(hbox)
-        self.add_labeled_widget(wrapper, label_text, tooltip)
+        self.add_labeled_widget(wrapper, label_text, tooltip, wide=True)
 
     def __init__(self, settings: SeedSettings):
         super().__init__("Import", settings)
@@ -340,15 +335,12 @@ class KeybladeModImportMenu(KH2Submenu):
         self.keyblades: list[ImportableKeyblade] = []
 
         mod_path = QLineEdit("")
-        mod_path.setFixedWidth(600)
         self.mod_path = mod_path
 
         author = QLineEdit("")
-        author.setFixedWidth(600)
         self.author = author
 
         source = QLineEdit("")
-        source.setFixedWidth(600)
         self.source = source
 
         self.start_column()
@@ -363,8 +355,8 @@ class KeybladeModImportMenu(KH2Submenu):
         self.end_group()
 
         self.start_group()
-        self.add_labeled_widget(author, "Author", tooltip="Author/designer for attribution.")
-        self.add_labeled_widget(source, "Source", tooltip="Link to the source for the keyblade assets, if any.")
+        self.add_labeled_widget(author, "Author", tooltip="Author/designer for attribution.", wide=True)
+        self.add_labeled_widget(source, "Source", tooltip="Link to the source for the keyblade assets, if any.", wide=True)
         self.end_group("Attribution", group_id="attribution")
         self.set_group_visibility("attribution", False)
 
@@ -429,13 +421,10 @@ class KeybladeModImportMenu(KH2Submenu):
             box.addWidget(itempic_label)
 
             name = QLineEdit(key.keyblade_name)
-            name.setFixedWidth(600)
             name.textChanged.connect(key.update_name)
-            box.addWidget(name)
+            box.addWidget(name, stretch=1)
 
-            box.addStretch()
-
-            wrapper = layout_widget()
+            wrapper = QWidget()
             wrapper.setLayout(box)
             keyblade_layout.addWidget(wrapper)
 
@@ -460,15 +449,15 @@ class KeybladeModImportMenu(KH2Submenu):
         worker.start()
 
 
-class KeybladeModImportDialog(QDialog):
+class KeybladeModImportDialog(Panel):
+    panel_width = 1200
+    scrolls = False
 
-    def __init__(self, parent: QWidget, settings: SeedSettings):
-        super().__init__(parent)
+    def __init__(self, settings: SeedSettings):
+        super().__init__()
         self.setWindowTitle("Import Keyblade(s) from Mod")
 
         vbox = QVBoxLayout()
         vbox.addWidget(KeybladeModImportMenu(settings))
 
         self.setLayout(vbox)
-        self.setMinimumWidth(1200)
-        self.setMinimumHeight(800)
