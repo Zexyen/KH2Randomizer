@@ -5,6 +5,7 @@ from typing import Optional, Iterator
 from Class.openkhmod import ModAsset, AssetPlatform, ModSourceFile, AssetMethod
 from List import configDict
 from Module import appconfig
+from Module.keyhole import GameFiles
 from Module.paths import walk_files_with_extension
 
 AGRABAH = "al0"
@@ -90,12 +91,14 @@ class VanillaCommandMenu(ReplacementCommandMenu):
 
         return assets
 
-    def image_for_preview(self, extracted_game_data: Path) -> Optional[Path]:
-        remastered_field2d = extracted_game_data / "remastered" / "field2d"
+    def image_for_preview(self, game_files: GameFiles) -> Optional[Path]:
+        remastered_field2d = PurePath("remastered", "field2d")
         code = self.code
         for region in ["us", "fr", "gr", "it", "sp"]:
-            path = remastered_field2d / region / f"{code}command.2dd" / f"{region.upper()}_{code}command_2dd0.png"
-            if path.is_file():
+            path = game_files.get(
+                remastered_field2d / region / f"{code}command.2dd" / f"{region.upper()}_{code}command_2dd0.png"
+            )
+            if path is not None:
                 return path
         return None
 
@@ -319,13 +322,10 @@ class CommandMenuRandomizer:
     def collect_vanilla_images() -> list[Path]:
         result: list[Path] = []
 
-        extracted_data_path = appconfig.extracted_game_path("kh2")
-        if extracted_data_path is None:
-            return result
-
+        game_files = GameFiles("kh2")
         vanilla_menus = CommandMenuRandomizer._vanilla_command_menus(pc=True)
         for menu in vanilla_menus:
-            image_path = menu.image_for_preview(extracted_data_path)
+            image_path = menu.image_for_preview(game_files)
             if image_path is not None:
                 result.append(image_path)
 
@@ -456,23 +456,20 @@ class RoomTransitionImageRandomizer:
     def collect_vanilla_images() -> list[Path]:
         result: list[Path] = []
 
-        extracted_data_path = appconfig.extracted_game_path("kh2")
-        if extracted_data_path is None:
-            return result
-
+        game_files = GameFiles("kh2")
         for code in RoomTransitionImageRandomizer._supported_transitions():
-            image_path = RoomTransitionImageRandomizer._vanilla_transition_image_for_preview(extracted_data_path, code)
+            image_path = RoomTransitionImageRandomizer._vanilla_transition_image_for_preview(game_files, code)
             if image_path is not None:
                 result.append(image_path)
 
         return result
 
     @staticmethod
-    def _vanilla_transition_image_for_preview(extracted_game_path: Path, code: str) -> Optional[Path]:
+    def _vanilla_transition_image_for_preview(game_files: GameFiles, code: str) -> Optional[Path]:
         for region in ["us", "fr", "gr", "it", "sp"]:
             subpath = RoomTransitionImageRandomizer._remastered_transition_image_path(region=region, world_code=code)
-            path = extracted_game_path / subpath
-            if path.is_file():
+            path = game_files.get(subpath)
+            if path is not None:
                 return path
         return None
 

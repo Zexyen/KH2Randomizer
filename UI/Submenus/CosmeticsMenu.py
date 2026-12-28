@@ -1,7 +1,5 @@
 import os
 import textwrap
-from functools import partial
-from typing import Optional
 
 from PySide6.QtWidgets import QListWidget, QHBoxLayout, QFileDialog, QLabel, QGridLayout
 
@@ -10,6 +8,7 @@ from Class.seedSettings import SeedSettings, ExtraConfigurationData
 from List import configDict
 from Module import appconfig, platformutils
 from Module.cosmetics import CustomCosmetics, CosmeticsMod
+from Module.keyhole import GameFiles
 from UI import configui
 from UI.Submenus.CustomVisualsDialogs import ItempicViewerDialog, RoomTransitionViewerDialog, EndingPictureViewerDialog, \
     CommandMenuViewerDialog
@@ -42,7 +41,7 @@ class CosmeticsMenu(KH2Submenu):
         self.end_group("Visuals (PC/PCSX2)")
 
         self.start_group()
-        self.recolor_setup = button("Enable Texture Recoloring", partial(self._require_extracted_data, "kh2"))
+        self.recolor_setup = button("Enable Texture Recoloring", self._set_up_game_data)
         self.pending_group.addWidget(self.recolor_setup)
         configure_recolors = KH2Submenu.make_settings_button(self._configure_recolors, tooltip="Texture Recolor Settings")
         self.add_option(settingkey.RECOLOR_TEXTURES, auxiliary_widget=configure_recolors)
@@ -85,23 +84,23 @@ class CosmeticsMenu(KH2Submenu):
         self.end_group("Music (PC)")
 
         self.start_group()
-        self.in_game_music_setup = button("Enable In-Game Options", partial(self._require_extracted_data, None))
+        self.in_game_music_setup = button("Enable In-Game Options", self._set_up_game_data)
         self.pending_group.addWidget(self.in_game_music_setup)
         self.add_option(
             settingkey.MUSIC_RANDO_PC_INCLUDE_KH1,
-            auxiliary_widget=KH2Submenu.make_error_label("KH1 game data not extracted."),
+            auxiliary_widget=KH2Submenu.make_error_label("KH1 game data not found."),
         )
         self.add_option(
             settingkey.MUSIC_RANDO_PC_INCLUDE_KH2,
-            auxiliary_widget=KH2Submenu.make_error_label("KH2 game data not extracted."),
+            auxiliary_widget=KH2Submenu.make_error_label("KH2 game data not found."),
         )
         self.add_option(
             settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM,
-            auxiliary_widget=KH2Submenu.make_error_label("Re:CoM game data not extracted."),
+            auxiliary_widget=KH2Submenu.make_error_label("Re:CoM game data not found."),
         )
         self.add_option(
             settingkey.MUSIC_RANDO_PC_INCLUDE_BBS,
-            auxiliary_widget=KH2Submenu.make_error_label("BBS game data not extracted."),
+            auxiliary_widget=KH2Submenu.make_error_label("BBS game data not found."),
         )
         self.add_option(
             settingkey.MUSIC_RANDO_PC_INCLUDE_DDD,
@@ -182,19 +181,22 @@ class CosmeticsMenu(KH2Submenu):
         _, include_ddd_music_widget = self.widgets_and_settings_by_name[settingkey.MUSIC_RANDO_PC_INCLUDE_DDD]
         _, include_custom_music_widget = self.widgets_and_settings_by_name[settingkey.MUSIC_RANDO_PC_INCLUDE_CUSTOM]
 
-        extracted_data_path = appconfig.extracted_data_path()
-        has_extracted_data = extracted_data_path is not None
-        has_extracted_kh2 = self._has_extracted_data("kh2")
+        has_kh1 = GameFiles("kh1").available()
+        has_kh2 = GameFiles("kh2").available()
+        has_recom = GameFiles("recom").available()
+        has_bbs = GameFiles("bbs").available()
+        has_ddd = GameFiles("kh3d").available()
+        has_game_data = has_kh1 or has_kh2 or has_recom or has_bbs or has_ddd
 
-        self.recolor_setup.setVisible(not has_extracted_kh2)
-        self.set_option_visibility(settingkey.RECOLOR_TEXTURES, visible=has_extracted_kh2)
+        self.recolor_setup.setVisible(not has_kh2)
+        self.set_option_visibility(settingkey.RECOLOR_TEXTURES, visible=has_kh2)
 
         keyblade_rando_setting = self.settings.get(settingkey.KEYBLADE_RANDO)
         keyblade_rando_enabled = keyblade_rando_setting != configDict.VANILLA
         self.set_option_visibility(settingkey.KEYBLADE_RANDO_ALLOW_DUPLICATES, visible=keyblade_rando_enabled)
         self.set_option_visibility(settingkey.KEYBLADE_RANDO_INCLUDE_EFFECTS, visible=keyblade_rando_enabled)
         self.set_option_visibility(settingkey.KEYBLADE_RANDO_INCLUDE_GOA, visible=keyblade_rando_enabled)
-        self.set_auxiliary_visibility(settingkey.KEYBLADE_RANDO_INCLUDE_GOA, visible=not has_extracted_data)
+        self.set_auxiliary_visibility(settingkey.KEYBLADE_RANDO_INCLUDE_GOA, visible=appconfig.read_openkh_path() is None)
 
         music_rando_enabled = self.settings.get(settingkey.MUSIC_RANDO_ENABLED_PC)
         custom_music_configured = appconfig.read_custom_music_path() is not None
@@ -204,37 +206,29 @@ class CosmeticsMenu(KH2Submenu):
         self.set_group_visibility(_CUSTOM_MUSIC_GROUP, visible=music_rando_enabled)
         self.set_group_visibility(_MUSIC_SUMMARY_GROUP, visible=music_rando_enabled)
 
-        has_extracted_kh1 = self._has_extracted_data("kh1")
-        has_extracted_recom = self._has_extracted_data("recom")
-        has_extracted_bbs = self._has_extracted_data("bbs")
-        has_extracted_ddd = self._has_extracted_data("kh3d")
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH1, visible=has_extracted_data)
-        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH1, visible=not has_extracted_kh1)
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2, visible=has_extracted_data)
-        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2, visible=not has_extracted_kh2)
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM, visible=has_extracted_data)
-        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM, visible=not has_extracted_recom)
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_BBS, visible=has_extracted_data)
-        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_BBS, visible=not has_extracted_bbs)
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_DDD, visible=has_extracted_data)
-        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_DDD, visible=not has_extracted_ddd)
-        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_DMCA_SAFE, visible=has_extracted_data)
-        if has_extracted_data:
-            include_kh1_music_widget.setEnabled(has_extracted_kh1)
-            include_kh2_music_widget.setEnabled(has_extracted_kh2)
-            include_recom_music_widget.setEnabled(has_extracted_recom)
-            include_bbs_music_widget.setEnabled(has_extracted_bbs)
-            include_ddd_music_widget.setEnabled(has_extracted_ddd)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH1, visible=has_game_data)
+        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH1, visible=not has_kh1)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2, visible=has_game_data)
+        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2, visible=not has_kh2)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM, visible=has_game_data)
+        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM, visible=not has_recom)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_BBS, visible=has_game_data)
+        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_BBS, visible=not has_bbs)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_DDD, visible=has_game_data)
+        self.set_auxiliary_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_DDD, visible=not has_ddd)
+        self.set_option_visibility(settingkey.MUSIC_RANDO_PC_DMCA_SAFE, visible=has_game_data)
+        if has_game_data:
+            include_kh1_music_widget.setEnabled(has_kh1)
+            include_kh2_music_widget.setEnabled(has_kh2)
+            include_recom_music_widget.setEnabled(has_recom)
+            include_bbs_music_widget.setEnabled(has_bbs)
+            include_ddd_music_widget.setEnabled(has_ddd)
 
-        self.in_game_music_setup.setVisible(not has_extracted_data)
+        self.in_game_music_setup.setVisible(not has_game_data)
         self.custom_music_setup.setVisible(not custom_music_configured)
         self.set_option_visibility(settingkey.MUSIC_RANDO_PC_INCLUDE_CUSTOM, custom_music_configured)
 
         self._refresh_music_summary()
-
-    @staticmethod
-    def _has_extracted_data(game: str) -> bool:
-        return appconfig.extracted_game_path(game) is not None
 
     def _refresh_music_summary(self):
         clear_layout(self.music_summary_grid)
@@ -271,15 +265,10 @@ class CosmeticsMenu(KH2Submenu):
             self.custom_cosmetics.remove_executable_at_index(index)
             self._reload_custom_executables_list()
 
-    def _require_extracted_data(self, game: Optional[str]):
-        if appconfig.read_openkh_path() is None:
-            show_alert(configui.OPENKH_LOCATION_NOT_CHOSEN)
-            if configui.openkh_folder_getter():
-                self.reload_cosmetic_widgets()
-        elif game is not None and not self._has_extracted_data(game):
-            show_alert(f"{game} data has not been extracted in OpenKH Mods Manager.")
-        elif appconfig.extracted_data_path() is None:
-            show_alert(f"Game data has not been extracted in OpenKH Mods Manager.")
+    def _set_up_game_data(self):
+        show_alert(configui.GAME_DATA_NOT_FOUND)
+        if configui.game_folder_getter():
+            self.reload_cosmetic_widgets()
 
     def _configure_recolors(self):
         dialog = TextureRecolorSettingsDialog(self.settings)

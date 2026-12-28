@@ -16,6 +16,7 @@ from Module.cosmeticsmods import keyblade
 from Module.cosmeticsmods.keyblade import VanillaKeyblade, KeybladeRandomizer, REMASTERED_TEXTURES, REMASTERED_EFFECTS, \
     ITEMPIC, KeybladeDdsVariants, KeybladePathVariants, VanillaKeybladePaths, KeybladeModelVariant
 from Module.cosmeticsmods.openkh import BinaryArchiver
+from Module.keyhole import GameFiles
 from Module.paths import children_with_extension
 
 _KEYBLADE_VERSION = 1
@@ -483,9 +484,9 @@ class VanillaKeybladePack:
 
     @staticmethod
     def extract_vanilla_keyblades() -> Path:
-        extracted_data_path = appconfig.extracted_game_path("kh2")
-        if extracted_data_path is None:
-            raise GeneratorException("No extracted KH2 game data, can't extract keyblades")
+        game_files = GameFiles("kh2")
+        if not game_files.available():
+            raise GeneratorException("No KH2 game data, can't extract keyblades")
 
         vanilla_keys_path = Path("cache", "vanilla-keyblades")
         vanilla_keys_path.mkdir(parents=True, exist_ok=True)
@@ -494,7 +495,13 @@ class VanillaKeybladePack:
             keyblade_name = vanilla_key.name
             print(f"Extracting {keyblade_name}")
 
-            paths = VanillaKeybladePaths.for_vanilla_key(vanilla_key, root=extracted_data_path)
+            # Each file comes with its remastered assets
+            game_paths = VanillaKeybladePaths.for_vanilla_key(vanilla_key)
+            game_files.get(game_paths.itempic)
+            for _, path in game_paths.mdlx_files.variants() + game_paths.fx_files.variants():
+                game_files.get(path)
+
+            paths = VanillaKeybladePaths.for_vanilla_key(vanilla_key, root=game_files.root())
 
             KeybladeMod.extract_keyblade(
                 keyblade_name=keyblade_name,

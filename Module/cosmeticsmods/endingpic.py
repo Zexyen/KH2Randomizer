@@ -5,6 +5,7 @@ from pathlib import Path
 from Class.openkhmod import ModAsset, AssetPlatform
 from List import configDict
 from Module import appconfig
+from Module.keyhole import GameFiles
 
 
 class EndingPictureRandomizer:
@@ -133,16 +134,13 @@ class EndingPictureRandomizer:
     def collect_vanilla_endpics() -> list[Path]:
         result: list[Path] = []
 
-        extracted_data_path = appconfig.extracted_game_path("kh2")
-        if extracted_data_path is None:
-            return result
-
+        game_files = GameFiles("kh2")
         vanilla_by_region = EndingPictureRandomizer._vanilla_screens_by_region()
         for region in ["us", "fr", "gr", "it", "sp"]:
             # Find the first region that has existing files
             for screen in vanilla_by_region[region]:
-                image_path = extracted_data_path / screen
-                if image_path.is_file():
+                image_path = game_files.get(screen)
+                if image_path is not None:
                     result.append(image_path)
             if result:
                 return result

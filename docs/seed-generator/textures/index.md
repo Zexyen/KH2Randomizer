@@ -72,9 +72,11 @@ like when applied. Depending on the texture and your machine's performance, this
 
 ## Other Notes
 
-- Coloring the textures is done by applying color hues to the base game textures found in your extracted game files.
-  Because of this, texture coloring is only available if you have extracted your KH2 game files using OpenKH Mods
-  Manager.
+- Coloring the textures is done by applying color hues to the base game textures found in your game files. Because
+  of this, texture coloring is only available if you have configured your game folder, or have extracted your KH2 game
+  files using OpenKH Mods Manager.
+- Original textures and songs that were read from the game are kept in a `cache/originals` folder. Generated mods use the
+  files in there, so only delete it if you are going to generate a new seed.
 - Texture coloring will cause seeds (or cosmetics-only mods) to take longer to generate, relative to the number of
   recolored textures. However, the generator stores off copies of each recolored texture it creates to speed up future
   generations. So over time, the generation speed will improve (at the expense of disk space).

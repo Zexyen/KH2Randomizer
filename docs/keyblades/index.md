@@ -1,6 +1,6 @@
 # Randomized Keyblades
 
-The KH2 Randomizer supports randomizing keyblades from your extracted copy of KH2, as well as other external keyblades.
+The KH2 Randomizer supports randomizing keyblades from your copy of KH2, as well as other external keyblades.
 
 * [General Options](#general-options)
 * [In-Game Keyblades](#in-game-keyblades)
@@ -52,6 +52,9 @@ testing. It is recommended to test multiple seeds with this option enabled befor
 
 If you haven't yet configured the seed generator to point to your OpenKH folder, choose `Find OpenKH Folder` in the
 `Configure` menu.
+
+KH2 doesn't have to be extracted, but the generator uses OpenKH's tools to take keyblades apart. If OpenKH doesn't know
+where the game is installed, also choose `Find Game Folder` in the same menu.
 
 Then, to prepare in-game keyblades to be randomized, choose the `Extract Vanilla Keyblades` process, found on the Manage
 Keyblades window (which is accessed via the settings icon next to the Keyblades drop down).

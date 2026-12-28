@@ -103,6 +103,15 @@ def is_openkh_folder(selected_path: Path) -> bool:
     return has_mods_manager or has_mods_manager_config
 
 
+def game_folder() -> Optional[Path]:
+    """Returns the folder KH 1.5+2.5 is installed in: the chosen one, or else the one configured in OpenKH."""
+    return _read_directory("game_folder") or _read_mods_manager_config_dir(["pcReleaseLocation"])
+
+
+def write_game_folder(selected_directory):
+    update_app_config("game_folder", selected_directory)
+
+
 def read_custom_music_path() -> Optional[Path]:
     return _read_directory("custom_music_folder")
 

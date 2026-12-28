@@ -36,6 +36,7 @@ jobs:
           tests/test_platformutils.py
           tests/test_releaseInfo.py
           tests/test_checkbox_settings.py
+          tests/test_keyhole.py
 
   windows-package:
     runs-on: windows-2022
@@ -54,5 +55,10 @@ jobs:
           python -m pip install pyinstxtractor-ng==2026.7.3
           pyinstxtractor-ng upstream.exe
           Copy-Item upstream.exe_extracted/extracted_data.zip .
+      - name: Build Keyhole
+        shell: pwsh
+        run: |
+          cargo install --locked --git https://github.com/Zexyen/Keyhole --tag v0.1.1 --root keyhole-build keyhole
+          Copy-Item keyhole-build/bin/keyhole.exe .
       - name: Build Windows package
         run: python -m PyInstaller --noconfirm "KH2 Randomizer Debug.spec"

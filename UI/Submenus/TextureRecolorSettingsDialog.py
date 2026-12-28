@@ -15,10 +15,11 @@ from PySide6.QtWidgets import QDialog, QMenuBar, QMenu, QComboBox, QSpinBox, QLa
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
-from Module import appconfig, platformutils
+from Module import platformutils
 from Module.cosmeticsmods import texture
 from Module.cosmeticsmods.texture import TextureRecolorSettings, TextureRecolorizer, recolor_image, RecolorDefinition, \
     TextureConditionsLoader
+from Module.keyhole import GameFiles
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.qtlib import button
 
@@ -42,10 +43,10 @@ class TextureRecolorSettingsDialog(QDialog):
         self.texture_recolor_settings = TextureRecolorSettings(seed_settings.get(settingkey.TEXTURE_RECOLOR_SETTINGS))
         self.conditions_loader = TextureConditionsLoader()
 
-        self.base_path = appconfig.extracted_game_path("kh2")
-        if self.base_path is None:
+        self.game_files = GameFiles("kh2")
+        if not self.game_files.available():
             # Really shouldn't be able to get here without something weird going on, just note it and return
-            print(f"Could not find extracted KH2 game data")
+            print(f"Could not find KH2 game data")
             return
 
         all_models = TextureRecolorizer.load_recolorable_models()
@@ -310,7 +311,7 @@ class TextureRecolorSettingsDialog(QDialog):
             group = image_groups[group_index]
             group_images: list[str] = group["images"]
 
-            full_path = self.base_path / group_images[0]
+            full_path = self.game_files.get(group_images[0])
             with Image.open(full_path) as base_image:
                 self.base_images[current_preview].setPixmap(base_image.toqpixmap())
 

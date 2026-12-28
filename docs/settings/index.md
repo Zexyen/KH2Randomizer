@@ -51,6 +51,13 @@ tournament organizers/assistants.
 
 ### Configure
 
+**Find Game Folder** - Displays a folder chooser allowing you to configure where Kingdom Hearts HD 1.5+2.5 ReMIX (Steam)
+is installed. Cosmetic settings that use the game's own files read them from there, so the game doesn't have to be
+extracted. If you have configured an OpenKH folder that already knows where the game is, you can skip this.
+
+If [Keyhole](https://github.com/Zexyen/Keyhole) is set up in that folder, the generator also offers to install generated
+mods for it directly, with nothing to build in OpenKH Mods Manager.
+
 **Find OpenKH Folder** - Displays a folder chooser allowing you to configure the location of your OpenKH Mods Manager.
 This is currently only used for cosmetic replacement on the PC version of the game, but its use may expand over time.
 
@@ -654,8 +661,8 @@ seed generated outside the standard seed generator (using [Archipelago](https://
 **Recolor Some Textures** - If enabled, allows for basic recoloring of some of the in-game textures. See
 [Texture Colors](../seed-generator/textures/index.md) for more details.
 
-> Recoloring textures requires the OpenKH folder to be set up in the Configure menu, and for KH2 to have been extracted
-> using the OpenKH Mods Manager setup wizard.
+> Recoloring textures requires the game folder to be set up in the Configure menu, or for KH2 to have been extracted using
+> the OpenKH Mods Manager setup wizard.
 
 **Add Randomizer-Themed Textures** - If enabled, adds a few KH2 Randomizer-themed textures to the game.
 

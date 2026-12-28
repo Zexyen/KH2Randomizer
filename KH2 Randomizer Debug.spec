@@ -39,7 +39,7 @@ def external_data_recursive(paths):
 a = Analysis(
     ['localUI.py'],
     pathex=[],
-    binaries=[],
+    binaries=[('keyhole.exe', '.')],
     datas=build_datas_recursive([
         'UI/**/*.*',
         'UI/*.*',

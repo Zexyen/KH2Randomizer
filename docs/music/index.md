@@ -31,13 +31,11 @@ songs from the game, and some songs will remain unchanged.
 
 There are options to include songs from some Kingdom Hearts games into the randomized music pool.
 
-If you haven't yet configured the seed generator to point to your OpenKH folder, these options will be disabled. To
-configure this, choose `Find OpenKH Folder` in the `Configure` menu.
+If the seed generator doesn't know where your game is installed yet, these options will be hidden. To configure this,
+choose `Find Game Folder` in the `Configure -> Cosmetics` menu. Songs are read from the installed game as they are needed.
 
-![Find OpenKH Folder](find-openkh-menu.png)
-
-Each game's option may also be disabled if you haven't extracted that game's data using the setup wizard in OpenKH Mods
-Manager.
+Dream Drop Distance songs, and games that aren't the Steam version, still need that game's data to be extracted using the
+setup wizard in OpenKH Mods Manager, and `Find OpenKH Folder` in the same menu to be configured.
 
 ### DMCA Safe
 

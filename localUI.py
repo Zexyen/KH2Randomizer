@@ -355,6 +355,7 @@ class KH2RandomizerApp(QMainWindow):
         self.markdown_seed_string_toggle.setChecked(self.markdown_seed_string)
         self.config_menu = QMenu('Configure')
         cosmetic_submenu = QMenu("Cosmetics")
+        cosmetic_submenu.addAction('Find Game Folder', self.game_folder_getter)
         cosmetic_submenu.addAction('Find OpenKH Folder', self.openkh_folder_getter)
         cosmetic_submenu.addAction('Choose Custom Music Folder', self.custom_music_folder_getter)
         cosmetic_submenu.addAction('Choose Custom Visuals Folder', self.custom_visuals_folder_getter)
@@ -987,6 +988,10 @@ class KH2RandomizerApp(QMainWindow):
             message = QMessageBox(text=receipt_msg)
             message.setWindowTitle("KH2 Seed Generator")
             message.exec()
+
+    def game_folder_getter(self):
+        if configui.game_folder_getter():
+            self.cosmetics_menu.reload_cosmetic_widgets()
 
     def openkh_folder_getter(self):
         if configui.openkh_folder_getter():

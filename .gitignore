@@ -12,6 +12,8 @@ XYZ
 /cache/
 /dist/
 extracted_data
+/keyhole
+/keyhole.exe
 log.txt
 item-pictures.json
 musiclist.json
