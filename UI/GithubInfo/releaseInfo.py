@@ -5,10 +5,10 @@ from typing import Optional
 import requests
 from packaging import version
 
-from PySide6.QtWidgets import QMessageBox, QProgressDialog
-
 from Module import platformutils
 from Module.version import LOCAL_UI_VERSION
+from UI.panels import show_alert
+from UI.shell import ProgressPanel
 
 WINDOWS_ASSET_NAME = "KH2.Randomizer.exe"
 LINUX_ASSET_NAME = "KH2.Randomizer-x86_64.AppImage"
@@ -68,29 +68,21 @@ class GithubReleaseInfo:
 
     def download_release(self):
         if self.download_link is None:
-            message = QMessageBox(text="This release does not contain an update for this platform.")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert("This release does not contain an update for this platform.")
             return False
 
         target = update_install_target()
         if target is None:
-            message = QMessageBox(text=(
+            show_alert(
                 "The seed generator can't update itself when running from source."
                 " Update your checkout (for example, with git pull) instead."
-            ))
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            )
             return False
 
         temp_target = target.parent / (target.name + ".tmp")
 
-        progress = QProgressDialog(
-            f"Downloading version {self.version}", None, 0, 100, None
-        )
-        progress.setWindowTitle("Downloading...")
-        progress.setModal(True)
-        progress.show()
+        progress = ProgressPanel(f"Downloading version {self.version}", "Downloading...", maximum=100)
+        progress.start()
         try:
             with requests.get(self.download_link, stream=True, timeout=(5, 60)) as response:
                 response.raise_for_status()
@@ -104,7 +96,7 @@ class GithubReleaseInfo:
                             continue
                         bytes_downloaded += len(chunk)
                         if num_bytes:
-                            progress.setValue(min(100, int(bytes_downloaded * 100.0 / num_bytes)))
+                            progress.set_progress(min(100, int(bytes_downloaded * 100.0 / num_bytes)))
                         file.write(chunk)
             if num_bytes is not None and bytes_downloaded != num_bytes:
                 raise IOError(f"Expected {num_bytes} bytes but downloaded {bytes_downloaded}.")
@@ -130,9 +122,7 @@ class GithubReleaseInfo:
                 temp_target.unlink(missing_ok=True)
             except OSError:
                 pass
-            message = QMessageBox(text=f"The update could not be installed:\n{error}")
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert(f"The update could not be installed:\n{error}")
             return False
         finally:
             progress.close()

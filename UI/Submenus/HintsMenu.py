@@ -4,6 +4,7 @@ from Class import settingkey
 from Class.seedSettings import SeedSettings
 from List.configDict import HintType
 from UI.Submenus.ProgressionPointsDialog import ProgressionPointsDialog
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 _HINTABLE_ITEMS = "Hintable Items"
@@ -18,11 +19,11 @@ _SPOILED_ITEMS = "Spoiled Items"
 class HintsMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title="Hints", settings=settings)
+        super().__init__(title="Hints", settings=settings, hue=theme.PURPLE)
 
         self.hint_system_warning_label = KH2Submenu.make_error_label(tooltip="")
 
-        self.start_column()
+        self.start_column("Hint System")
         self.start_group()
         self.add_option(settingkey.HINT_SYSTEM, auxiliary_widget=self.hint_system_warning_label)
         self.add_option(settingkey.JOURNAL_HINTS_ABILITIES)
@@ -46,7 +47,7 @@ class HintsMenu(KH2Submenu):
         self.end_group(title="Trackable Items", group_id=_HINTABLE_ITEMS)
         self.end_column()
 
-        self.start_column()
+        self.start_column("Reveals & Points")
         self.start_group()
         self.add_option(settingkey.COOP_HINTS_ENABLED)
         self.add_option(settingkey.COOP_HINT_TYPE)
@@ -71,7 +72,7 @@ class HintsMenu(KH2Submenu):
         self.end_group(title="Item Point Values", group_id=_ITEM_POINT_VALUES)
         self.end_column()
 
-        self.start_column()
+        self.start_column("Set Bonuses")
         self.start_group()
         self.add_option(settingkey.POINTS_REPORT_COLLECT)
         self.add_option(settingkey.POINTS_PROOF_COLLECT)
@@ -85,7 +86,7 @@ class HintsMenu(KH2Submenu):
         self.end_group(title="Set Bonuses", group_id=_SET_BONUSES)
         self.end_column()
 
-        self.start_column()
+        self.start_column("Misc Points")
         self.start_group()
         self.add_option(settingkey.POINTS_BONUS)
         self.add_option(settingkey.POINTS_COMPLETE)
@@ -165,8 +166,7 @@ class HintsMenu(KH2Submenu):
         self._check_hint_system_warnings()
 
     def _configure_progression_points(self):
-        dialog = ProgressionPointsDialog(self, self.settings)
-        dialog.exec()
+        ProgressionPointsDialog(self.settings).exec()
 
     def _check_hint_system_warnings(self):
         self.set_auxiliary_visibility(settingkey.HINT_SYSTEM, visible=False)

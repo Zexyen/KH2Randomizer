@@ -1,14 +1,15 @@
 from Class import settingkey
 from Class.seedSettings import SeedSettings
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 _ATTACK_DATA_PARAMS = "ATTACK_DATA_PARAMS"
 
 class CompanionMenu(KH2Submenu):
     def __init__(self, settings: SeedSettings):
-        super().__init__(title="Companions", settings=settings)
+        super().__init__(title="Companions", settings=settings, hue=theme.GREEN)
         
-        self.start_column()
+        self.start_column("Companions")
         self.start_group()
         self.add_option(settingkey.DONALD_AP)
         self.add_option(settingkey.GOOFY_AP)

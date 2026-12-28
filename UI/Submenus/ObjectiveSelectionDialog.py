@@ -1,43 +1,41 @@
 import copy
 
-from PySide6.QtWidgets import QDialog, QWidget, QVBoxLayout, QPushButton
+from PySide6.QtWidgets import QVBoxLayout, QPushButton
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
 from List import ObjectiveList
 from List.configDict import ObjectivePoolOption
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
+from UI.shell import Panel
 
 
-class ObjectiveSelectionDialog(QDialog):
+class ObjectiveSelectionDialog(Panel):
+    panel_width = 1000
+    scrolls = False
 
-    def __init__(self, parent: QWidget, seed_settings: SeedSettings):
-        super().__init__(parent)
+    def __init__(self, seed_settings: SeedSettings):
+        super().__init__()
         self.setWindowTitle("Objective List")
 
         self.seed_settings = seed_settings
 
-        self.submenu_layout = KH2Submenu("Possible Objectives", seed_settings)
+        self.submenu_layout = KH2Submenu("Possible Objectives", seed_settings, hue=theme.RED)
         self.submenu_layout.start_column()
-        objective_groups_layout = QVBoxLayout()
-        objective_groups_widget = QWidget()
-        objective_groups_widget.setProperty('cssClass', 'layoutWidget')
-        objective_groups_widget.setLayout(objective_groups_layout)
-        #
+        self.submenu_layout.start_group()
         def make_objective_lambda(o: ObjectivePoolOption):
             return lambda : self.select_subset(o)
         for o in ObjectivePoolOption:
             button = QPushButton(o.value)
-            objective_groups_layout.addWidget(button)
+            self.submenu_layout.pending_group.addWidget(button)
             button.clicked.connect(make_objective_lambda(o))
 
-        self.submenu_layout._add_option_widget("","",objective_groups_widget)
-        self.submenu_layout.end_column(stretch_at_end=True)
-        self.submenu_layout.start_column()
+        self.submenu_layout.end_group(title="Choose by Type")
         self.submenu_layout.start_group()
         self.submenu_layout.add_option(settingkey.OBJECTIVE_POOL_MULTISELECT)
         self.submenu_layout.end_group(title="Possible Objectives")
-        self.submenu_layout.end_column(stretch_at_end=True)
+        self.submenu_layout.end_column()
         self.submenu_layout.finalizeMenu()
 
         main = QVBoxLayout()
@@ -56,10 +54,8 @@ class ObjectiveSelectionDialog(QDialog):
         elif pool_option == ObjectivePoolOption.LASTSTORY.value:
             full_objective_list = ObjectiveList.get_last_story_objectives()
 
-        setting,widget = self.submenu_layout.widgets_and_settings_by_name[settingkey.OBJECTIVE_POOL_MULTISELECT]
-        for selected in setting.choice_keys:
-            in_objective_pool = any([selected == obj.Name for obj in full_objective_list])
-            index = setting.choice_keys.index(selected)
-            widget.item(index).setSelected(in_objective_pool)
-
-
+        objective_names = {objective.Name for objective in full_objective_list}
+        setting, _ = self.submenu_layout.widgets_and_settings_by_name[settingkey.OBJECTIVE_POOL_MULTISELECT]
+        self.submenu_layout.select_choices(
+            settingkey.OBJECTIVE_POOL_MULTISELECT, [key for key in setting.choice_keys if key in objective_names]
+        )

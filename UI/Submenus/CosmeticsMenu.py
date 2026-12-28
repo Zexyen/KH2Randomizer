@@ -1,7 +1,7 @@
 import os
 import textwrap
 
-from PySide6.QtWidgets import QListWidget, QHBoxLayout, QFileDialog, QLabel, QGridLayout
+from PySide6.QtWidgets import QListWidget, QHBoxLayout, QLabel, QGridLayout
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings, ExtraConfigurationData
@@ -13,9 +13,11 @@ from UI import configui
 from UI.Submenus.CustomVisualsDialogs import ItempicViewerDialog, RoomTransitionViewerDialog, EndingPictureViewerDialog, \
     CommandMenuViewerDialog
 from UI.Submenus.ManageKeybladesDialog import ManageKeybladesDialog
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.Submenus.TextureRecolorSettingsDialog import TextureRecolorSettingsDialog
 from UI.configui import OPENKH_LOCATION_NOT_CHOSEN
+from UI.panels import choose_file, show_folder
 from UI.qtlib import button, clear_layout, show_alert
 from UI.worker import CosmeticsZipWorker
 
@@ -27,11 +29,11 @@ _MUSIC_SUMMARY_GROUP="music_summary"
 class CosmeticsMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings, custom_cosmetics: CustomCosmetics):
-        super().__init__(title='Cosmetics', settings=settings)
+        super().__init__(title='Cosmetics', settings=settings, hue=theme.RED)
 
         self.custom_cosmetics = custom_cosmetics
 
-        self.start_column()
+        self.start_column("Visuals")
         self.start_group()
         self.add_option(
             settingkey.COMMAND_MENU,
@@ -76,7 +78,7 @@ class CosmeticsMenu(KH2Submenu):
 
         self.end_column()
 
-        self.start_column()
+        self.start_column("Music")
         self.start_group()
         self.add_option(settingkey.MUSIC_RANDO_ENABLED_PC)
         self.add_option(settingkey.MUSIC_RANDO_PC_USE_CATEGORIES)
@@ -127,7 +129,7 @@ class CosmeticsMenu(KH2Submenu):
 
         self.end_column()
 
-        self.start_column()
+        self.start_column("Other")
         self.start_group()
 
         custom_list = QListWidget()
@@ -136,6 +138,8 @@ class CosmeticsMenu(KH2Submenu):
         running a Randomize.exe file (or similar) to randomize their contents.
         ''').strip()
         custom_list.setToolTip(custom_list_tooltip)
+        custom_list.setProperty('fullWidth', True)
+        custom_list.setMinimumHeight(200)
         self.pending_group.addWidget(custom_list)
         self.custom_list = custom_list
 
@@ -248,15 +252,14 @@ class CosmeticsMenu(KH2Submenu):
             self.custom_list.addItem(file)
 
     def _add_custom_executable(self):
-        file_dialog = QFileDialog()
         if platformutils.is_windows():
             name_filter = 'Executables (*.exe *.bat)'
         else:
             # Linux executables are often extensionless, so allow choosing any file
-            name_filter = 'Executables (*.exe *.sh *);;All files (*)'
-        outfile_name, _ = file_dialog.getOpenFileName(self, filter=name_filter)
-        if outfile_name != '':
-            self.custom_cosmetics.add_custom_executable(outfile_name)
+            name_filter = 'Executables (*)'
+        chosen_file = choose_file("Add Executable", name_filter)
+        if chosen_file is not None:
+            self.custom_cosmetics.add_custom_executable(str(chosen_file))
         self._reload_custom_executables_list()
 
     def _remove_selected_custom_executable(self):
@@ -271,28 +274,22 @@ class CosmeticsMenu(KH2Submenu):
             self.reload_cosmetic_widgets()
 
     def _configure_recolors(self):
-        dialog = TextureRecolorSettingsDialog(self.settings)
-        dialog.exec()
+        TextureRecolorSettingsDialog(self.settings).exec()
 
     def _view_command_menus(self):
-        dialog = CommandMenuViewerDialog(self)
-        dialog.exec()
+        CommandMenuViewerDialog().exec()
 
     def _view_itempics(self):
-        dialog = ItempicViewerDialog(self)
-        dialog.exec()
+        ItempicViewerDialog().exec()
 
     def _view_transitions(self):
-        dialog = RoomTransitionViewerDialog(self)
-        dialog.exec()
+        RoomTransitionViewerDialog().exec()
 
     def _view_endpics(self):
-        dialog = EndingPictureViewerDialog(self)
-        dialog.exec()
+        EndingPictureViewerDialog().exec()
 
     def _manage_keyblades(self):
-        dialog = ManageKeybladesDialog(self, self.settings)
-        dialog.exec()
+        ManageKeybladesDialog(self.settings).exec()
         self.reload_cosmetic_widgets()
 
     def _set_up_custom_music(self):
@@ -304,7 +301,7 @@ class CosmeticsMenu(KH2Submenu):
     def _open_custom_music_folder():
         custom_music_path = appconfig.read_custom_music_path()
         if custom_music_path is not None:
-            platformutils.open_folder(custom_music_path)
+            show_folder(custom_music_path)
 
     def _make_cosmetics_only_mod(self):
         extra_data = ExtraConfigurationData(
@@ -312,5 +309,5 @@ class CosmeticsMenu(KH2Submenu):
             tourney=False,
             custom_cosmetics_executables=self.custom_cosmetics.collect_custom_executable_files(),
         )
-        worker = CosmeticsZipWorker(self, self.settings, extra_data)
+        worker = CosmeticsZipWorker(self.settings, extra_data)
         worker.start()

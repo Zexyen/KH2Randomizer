@@ -4,16 +4,19 @@ from Class import settingkey
 from Class.seedSettings import SeedSettings
 from List.configDict import locationType, BattleLevelOption
 from Module.battleLevels import BtlvViewer
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
+
+_LOCKED_WORLDS = "locked_worlds"
 
 
 class SeedModMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title='Seed Modifiers', settings=settings)
+        super().__init__(title='Seed Modifiers', settings=settings, hue=theme.RED)
         self.disable_signal = False
 
-        self.start_column()
+        self.start_column("General")
         self.start_group()
         self.add_option(settingkey.ROXAS_ABILITIES_ENABLED)
         self.add_option(settingkey.SKIP_CARPET_ESCAPE)
@@ -35,7 +38,7 @@ class SeedModMenu(KH2Submenu):
         self.end_group('Other Modifiers')
         self.end_column()
 
-        self.start_column()
+        self.start_column("Drops & Challenge")
         self.start_group()
         self.add_option(settingkey.GLOBAL_JACKPOT)
         self.add_option(settingkey.GLOBAL_LUCKY)
@@ -50,14 +53,16 @@ class SeedModMenu(KH2Submenu):
         self.add_option(settingkey.BLOCK_SHAN_YU_SKIP)
         self.add_option(settingkey.DISABLE_FINAL_FORM)
         self.add_option(settingkey.KEYBLADES_LOCK_CHESTS)
-        self.add_option(settingkey.ENABLED_KEYBLADE_LOCKING_WORLDS)
         self.end_group('Challenge Modifiers')
+        self.start_group()
+        self.add_option(settingkey.ENABLED_KEYBLADE_LOCKING_WORLDS)
+        self.end_group('Keyblade-Locked Worlds', group_id=_LOCKED_WORLDS)
         self.end_column()
 
         self.battle_levels = BtlvViewer()
         self.vanilla_battle_levels = BtlvViewer()
         self.world_level_labels = {}
-        self.start_column()
+        self.start_column("Battle Levels")
         self.start_group()
         self.add_option(settingkey.BATTLE_LEVEL_RANDO)
         self.add_option(settingkey.FORCE_FINAL_FIGHTS_50)
@@ -81,7 +86,7 @@ class SeedModMenu(KH2Submenu):
         self.add_battle_level_info(locationType.SP)
         self.add_battle_level_info(locationType.TWTNW)
         world_widget = QWidget()
-        world_widget.setProperty('cssClass', 'layoutWidget')
+        world_widget.setProperty('fullWidth', True)
         world_widget.setLayout(self.full_world_level_layout)
         self.pending_group.addWidget(world_widget)
         self.end_group('Battle Levels')
@@ -121,11 +126,7 @@ class SeedModMenu(KH2Submenu):
 
     def _keyblade_locking_change(self):
         keyblade_locking = self.settings.get(settingkey.KEYBLADES_LOCK_CHESTS)
-        
-        self.set_option_visibility(
-            settingkey.ENABLED_KEYBLADE_LOCKING_WORLDS,
-            visible=keyblade_locking
-        )
+        self.set_group_visibility(_LOCKED_WORLDS, keyblade_locking)
 
     def _ability_ap_rando_change(self):
         ap_rando = self.settings.get(settingkey.ABILITY_AP_RANDO)

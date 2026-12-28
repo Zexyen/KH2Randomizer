@@ -1,14 +1,13 @@
 from datetime import datetime, timezone
-from typing import Optional, Callable
+from typing import Callable
 
 from PySide6.QtWidgets import (
-    QDialog, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton,
-    QLabel, QMessageBox, QListWidgetItem
+    QVBoxLayout, QListWidget, QPushButton, QLabel
 )
-from PySide6.QtGui import QIcon
 
 from Module import seedHistory
-from Module.resources import resource_path
+from UI.panels import confirm
+from UI.shell import Panel
 
 
 def _format_timestamp(iso_str: str) -> str:
@@ -20,15 +19,14 @@ def _format_timestamp(iso_str: str) -> str:
         return iso_str
 
 
-class SeedHistoryDialog(QDialog):
+class SeedHistoryDialog(Panel):
+    panel_width = 760
+    scrolls = False
 
-    def __init__(self, parent: Optional[QWidget], on_load_settings: Callable[[str, dict], None]):
-        super().__init__(parent)
+    def __init__(self, on_load_settings: Callable[[str, dict], None]):
+        super().__init__()
         self.on_load_settings = on_load_settings
         self.setWindowTitle("Seed History")
-        self.setWindowIcon(QIcon(resource_path("Module/icon.png")))
-        self.setMinimumWidth(600)
-        self.setMinimumHeight(400)
 
         self._entries: list[dict] = []
 
@@ -50,21 +48,12 @@ class SeedHistoryDialog(QDialog):
         clear_button = QPushButton("Clear All History")
         clear_button.clicked.connect(self._clear_all)
 
-        close_button = QPushButton("Close")
-        close_button.clicked.connect(self.accept)
-
-        button_layout = QHBoxLayout()
-        button_layout.addWidget(self.load_button)
-        button_layout.addWidget(self.delete_button)
-        button_layout.addStretch()
-        button_layout.addWidget(clear_button)
-        button_layout.addWidget(close_button)
+        self.footer = [self.load_button, self.delete_button, clear_button]
 
         layout = QVBoxLayout()
-        layout.addWidget(QLabel("Select and entry and click Load Settings to restore those settings."))
+        layout.addWidget(QLabel("Choose an entry, then Load Settings to restore those settings."))
         layout.addWidget(self.list_widget)
         layout.addWidget(self.detail_label)
-        layout.addLayout(button_layout)
         self.setLayout(layout)
 
         self._refresh_list()
@@ -100,25 +89,13 @@ class SeedHistoryDialog(QDialog):
         if 0 <= row < len(self._entries):
             entry = self._entries[row]
             seed_name = entry.get("seed_name", "(unknown)")
-            reply = QMessageBox.question(
-                self,
-                "Delete Entry",
-                f"Delete history entry for seed '{seed_name}'?",
-                QMessageBox.Yes | QMessageBox.No,
-            )
-            if reply == QMessageBox.Yes:
+            if confirm(f"Delete history entry for seed '{seed_name}'?", title="Delete Entry"):
                 seedHistory.delete_history_entry(row)
                 self._refresh_list()
 
     def _clear_all(self):
         if not self._entries:
             return
-        reply = QMessageBox.question(
-            self,
-            "Clear History",
-            "Clear all seed history? This cannot be undone.",
-            QMessageBox.Yes | QMessageBox.No,
-        )
-        if reply == QMessageBox.Yes:
+        if confirm("Clear all seed history? This cannot be undone.", title="Clear History"):
             seedHistory.clear_history()
             self._refresh_list()

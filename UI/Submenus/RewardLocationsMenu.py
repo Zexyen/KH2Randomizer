@@ -1,25 +1,23 @@
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QMenu, QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from Class import settingkey
 from Class.seedSettings import SeedSettings
+from UI import theme
 from UI.Submenus.SubMenu import KH2Submenu
 
 
 class RewardLocationsMenu(KH2Submenu):
 
     def __init__(self, settings: SeedSettings):
-        super().__init__(title='Locations', settings=settings)
+        super().__init__(title='Locations', settings=settings, hue=theme.YELLOW)
         self.disable_signal = False
-        self.start_column()
+        self.start_column("Worlds")
         self.start_group()
-        self.add_option(settingkey.SORA_LEVELS)
-        self.add_option(settingkey.RANDOMIZE_LEVELS_WITH_CHECKS)
-        self.add_option(settingkey.SPLIT_LEVELS)
-        self.add_option(settingkey.CRITICAL_BONUS_REWARDS)
-        self.add_option(settingkey.GARDEN_OF_ASSEMBLAGE_REWARDS)
+        self.add_multiselect_tristate(settingkey.WORLDS_WITH_REWARDS)
         self.end_group()
+        self.end_column()
 
+        self.start_column("Starting Visits")
         self.start_group()
         self.set_group_widget(self._visit_presets_menu_button())
         self.add_option(settingkey.STARTING_UNLOCKS_SP)
@@ -40,24 +38,28 @@ class RewardLocationsMenu(KH2Submenu):
         self.end_group("Starting Visit Availability")
         self.end_column()
 
-        self.start_column()
+        self.start_column("Bosses & Misc")
         self.start_group()
-        self.add_multiselect_buttons(settingkey.WORLDS_WITH_REWARDS, columns=2, group_title='Worlds', tristate=True)
-        self.end_group('Worlds')
-        self.end_column()
-
-        self.start_column()
-        self.start_group()
-        self.add_multiselect_buttons(settingkey.SUPERBOSSES_WITH_REWARDS, columns=1, group_title="Superbosses")
+        self.add_option(settingkey.SUPERBOSSES_WITH_REWARDS)
         self.end_group('Superbosses')
 
         self.start_group()
-        self.add_multiselect_buttons(settingkey.MISC_LOCATIONS_WITH_REWARDS, columns=1, group_title='Misc Locations')
+        self.add_option(settingkey.MISC_LOCATIONS_WITH_REWARDS)
         self.end_group('Misc Locations')
 
         self.start_group()
         self.add_option(settingkey.PUZZLE_PIECE_RANDO)
         self.end_group('Puzzle Pieces')
+        self.end_column()
+
+        self.start_column("Levels & Other")
+        self.start_group()
+        self.add_option(settingkey.SORA_LEVELS)
+        self.add_option(settingkey.RANDOMIZE_LEVELS_WITH_CHECKS)
+        self.add_option(settingkey.SPLIT_LEVELS)
+        self.add_option(settingkey.CRITICAL_BONUS_REWARDS)
+        self.add_option(settingkey.GARDEN_OF_ASSEMBLAGE_REWARDS)
+        self.end_group()
 
         self.start_group()
         self.add_option(settingkey.REMOVE_POPUPS)
@@ -81,23 +83,11 @@ class RewardLocationsMenu(KH2Submenu):
                 widget.setEnabled(True)
 
     def _visit_presets_menu_button(self) -> QPushButton:
-        button = KH2Submenu.make_menu_button()
-        menu = QMenu(button)
-
-        no_visits = QAction("No Visits", menu)
-        no_visits.triggered.connect(self._no_visits)
-        menu.addAction(no_visits)
-
-        first_visits = QAction("Only First Visits", menu)
-        first_visits.triggered.connect(self._first_visits)
-        menu.addAction(first_visits)
-
-        all_visits = QAction("All Visits", menu)
-        all_visits.triggered.connect(self._all_visits)
-        menu.addAction(all_visits)
-
-        button.setMenu(menu)
-        return button
+        return KH2Submenu.make_menu_button("Starting Visits", [
+            ("No Visits", self._no_visits),
+            ("Only First Visits", self._first_visits),
+            ("All Visits", self._all_visits),
+        ])
 
     def _no_visits(self):
         settings = self.settings

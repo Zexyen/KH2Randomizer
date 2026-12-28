@@ -4,24 +4,21 @@ from io import BytesIO
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QProgressDialog, QFileDialog, QWidget, QMessageBox
-
 from Class.exceptions import ExternalExecutableException, RandomizerExceptions
 from Class.seedSettings import SeedSettings, ExtraConfigurationData
 from Module import appconfig, keyhole, platformutils
 from Module.RandomizerSettings import RandomizerSettings
 from Module.generate import generateSeed, generateMultiWorldSeed
 from Module.zipper import BossEnemyOnlyZip, CosmeticsOnlyZip, SeedZipResult
-from UI.qtlib import show_alert
+from UI.panels import choose_save_file, confirm, show_alert
+from UI.shell import ProgressPanel
 from UI.workers import BaseWorkerThread, BaseWorker
 
 
 class GenerateModWorker(BaseWorker):
 
-    def __init__(self, parent: QWidget, platform: str):
+    def __init__(self, platform: str):
         super().__init__()
-        self.parent = parent
         self.platform = platform
 
     @staticmethod
@@ -50,14 +47,13 @@ class GenerateModWorker(BaseWorker):
         """Offers to install the mod if Keyhole is set up. Returns False if it still needs to be saved."""
         if self.platform != "PC" or keyhole.mods_folder() is None:
             return False
-        response = QMessageBox.question(
-            self.parent,
-            "KH2 Seed Generator",
+        if not confirm(
             f"Install this {title} for Keyhole? It replaces the one that was installed before.\n\n"
-            "Choose No to save it as a zip file instead.",
-            QMessageBox.Yes, QMessageBox.No
-        )
-        if response != QMessageBox.Yes:
+            "Choose Save as Zip to save it as a zip file instead.",
+            title=title,
+            accept_text="Install",
+            reject_text="Save as Zip",
+        ):
             return False
         try:
             installed_path = keyhole.install(zip_data, mod_name)
@@ -71,20 +67,13 @@ class GenerateModWorker(BaseWorker):
         if self._install_for_keyhole(zip_data, Path(output_file_name).stem, title):
             return
 
-        last_save_path = appconfig.read_last_save_path()
-        if last_save_path is not None:
-            output_file_name = str(last_save_path / output_file_name)
-
-        save_widget = QFileDialog()
-        filter_name = f"{title} (*.zip)"
-        save_widget.setNameFilters([filter_name])
-        outfile_name, _ = save_widget.getSaveFileName(self.parent, f"Save {title}", output_file_name, filter_name)
-        if outfile_name != "":
-            if not outfile_name.endswith(".zip"):
-                outfile_name += ".zip"
-            with open(outfile_name, "wb") as out_zip:
+        outfile = choose_save_file(
+            f"Save {title}", output_file_name, appconfig.read_last_save_path(), f"{title} (*.zip)"
+        )
+        if outfile is not None:
+            with open(outfile, "wb") as out_zip:
                 out_zip.write(zip_data.getbuffer())
-            appconfig.write_last_save_path(str(Path(outfile_name).parent))
+            appconfig.write_last_save_path(str(outfile.parent))
 
     @staticmethod
     def display_emu_warnings(rando_settings: RandomizerSettings, extra_data: ExtraConfigurationData):
@@ -95,10 +84,7 @@ class GenerateModWorker(BaseWorker):
     (randoseed-mod-files/keyblade_locking/keyblade.lua) manually to your scripts folder, or reconfigure PCSX2 to use the folder made by the mod manager.<br><br>
     A tutorial to do so can be found here: <a href="LINK_HERE" style="color: {theme.LinkColor}">Tutorial</a><br><br>
     '''
-            message = QMessageBox(text=explainer_text)
-            message.setTextFormat(Qt.RichText)
-            message.setWindowTitle("KH2 Seed Generator")
-            message.exec()
+            show_alert(explainer_text, rich_text=True)
 
 
 class GenerateSeedThread(BaseWorkerThread):
@@ -117,15 +103,15 @@ class GenerateSeedThread(BaseWorkerThread):
 
 class GenerateSeedWorker(GenerateModWorker):
 
-    def __init__(self, parent: QWidget, rando_settings: RandomizerSettings, extra_data: ExtraConfigurationData):
-        super().__init__(parent, extra_data.platform)
+    def __init__(self, rando_settings: RandomizerSettings, extra_data: ExtraConfigurationData):
+        super().__init__(extra_data.platform)
         self.rando_settings = rando_settings
         self.extra_data = extra_data
 
     def create_worker_thread(self) -> BaseWorkerThread:
         return GenerateSeedThread(self.rando_settings, self.extra_data)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog(
             label_text=f"Creating seed with name {self.rando_settings.random_seed}",
             title_text="Making your Seed, please wait...",
@@ -158,15 +144,15 @@ class GenerateMultiWorldSeedThread(BaseWorkerThread):
 
 class GenerateMultiWorldSeedWorker(GenerateModWorker):
 
-    def __init__(self, parent: QWidget, rando_settings: list[RandomizerSettings], extra_data: ExtraConfigurationData):
-        super().__init__(parent, extra_data.platform)
+    def __init__(self, rando_settings: list[RandomizerSettings], extra_data: ExtraConfigurationData):
+        super().__init__(extra_data.platform)
         self.rando_settings = rando_settings
         self.extra_data = extra_data
 
     def create_worker_thread(self) -> BaseWorkerThread:
         return GenerateMultiWorldSeedThread(self.rando_settings, self.extra_data)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog(
             label_text=f"Creating seed with name {self.rando_settings[0].random_seed}",
             title_text="Making your Seed, please wait...",
@@ -199,15 +185,15 @@ class GenerateCosmeticsZipThread(BaseWorkerThread):
 
 class CosmeticsZipWorker(GenerateModWorker):
 
-    def __init__(self, parent: QWidget, ui_settings: SeedSettings, extra_data: ExtraConfigurationData):
-        super().__init__(parent, extra_data.platform)
+    def __init__(self, ui_settings: SeedSettings, extra_data: ExtraConfigurationData):
+        super().__init__(extra_data.platform)
         self.ui_settings = ui_settings
         self.extra_data = extra_data
 
     def create_worker_thread(self) -> BaseWorkerThread:
         return GenerateCosmeticsZipThread(self.ui_settings, self.extra_data)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Creating cosmetics-only mod")
 
     def handle_result(self, result: BytesIO):
@@ -231,15 +217,15 @@ class GenerateBossEnemyZipThread(BaseWorkerThread):
 
 class BossEnemyZipWorker(GenerateModWorker):
 
-    def __init__(self, parent: QWidget, seed_name: str, ui_settings: SeedSettings, platform: str):
-        super().__init__(parent, platform)
+    def __init__(self, seed_name: str, ui_settings: SeedSettings, platform: str):
+        super().__init__(platform)
         self.ui_settings = ui_settings
         self.seed_name = seed_name
 
     def create_worker_thread(self) -> BaseWorkerThread:
         return GenerateBossEnemyZipThread(self.seed_name, self.ui_settings, self.platform)
 
-    def create_progress_dialog(self) -> Optional[QProgressDialog]:
+    def create_progress_dialog(self) -> Optional[ProgressPanel]:
         return self.basic_wait_dialog("Creating boss/enemy-only mod")
 
     def handle_result(self, result: BytesIO):

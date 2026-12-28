@@ -1,52 +1,36 @@
 import os
 from pathlib import Path
-from typing import Optional
 
 from PIL import Image
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget, QLabel, QScrollArea, QGridLayout, QMenuBar, QMenu, QFrame
+from PySide6.QtWidgets import QVBoxLayout, QLabel, QGridLayout, QFrame
 
-from Module import appconfig, platformutils
+from Module import appconfig
 from Module.cosmeticsmods.endingpic import EndingPictureRandomizer
 from Module.cosmeticsmods.field2d import RoomTransitionImageRandomizer, CommandMenuRandomizer
 from Module.cosmeticsmods.itempic import ItempicRandomizer
 from Module.keyhole import GameFiles
-from UI import configui
-from UI.Submenus.SubMenu import KH2Submenu, header_styles
+from UI import configui, theme
+from UI.Submenus.SubMenu import KH2Submenu
+from UI.panels import show_folder
+from UI.shell import Panel
 from UI.qtlib import clear_layout, show_alert, button
 
 
-class VisualsViewerDialog(QDialog):
+class VisualsViewerDialog(Panel):
+    panel_width = 900
 
-    def __init__(self, parent: Optional[QWidget], title: str, folder_name: str):
-        super().__init__(parent)
+    def __init__(self, title: str, folder_name: str):
+        super().__init__()
         self.title = title
         self.folder_name = folder_name
 
         self.setWindowTitle(title)
 
-        menu_bar = QMenuBar()
-        file_menu = QMenu("File")
-        file_menu.addAction(f"Open Custom {title} Folder", self.open_custom_visuals_folder)
-        menu_bar.addMenu(file_menu)
-
-        main = QVBoxLayout()
-        main.setContentsMargins(0, 0, 0, 0)
-        main.addWidget(menu_bar)
-
-        grid_scroll = QScrollArea()
-        grid_widget = QWidget()
-        grid_scroll.setWidget(grid_widget)
-        grid_scroll.setWidgetResizable(True)
-
         scroll_layout = QVBoxLayout()
         self.scroll_layout = scroll_layout
-        grid_widget.setLayout(scroll_layout)
-        main.addWidget(grid_scroll)
-
-        self.setLayout(main)
-        self.setMinimumWidth(900)
-        self.setMinimumHeight(600)
+        self.setLayout(scroll_layout)
+        self.footer = [button(f"Open Custom {title} Folder", self.open_custom_visuals_folder)]
 
         self.refresh_layout()
 
@@ -106,7 +90,7 @@ class VisualsViewerDialog(QDialog):
         else:
             folder_path = custom_visuals_path / self.folder_name
             folder_path.mkdir(parents=True, exist_ok=True)
-            platformutils.open_folder(folder_path)
+            show_folder(folder_path)
 
     def _configure_custom_visuals(self):
         if configui.custom_visuals_folder_getter():
@@ -118,17 +102,17 @@ class VisualsViewerDialog(QDialog):
 
 class CommandMenuViewerDialog(VisualsViewerDialog):
 
-    def __init__(self, parent: Optional[QWidget]):
+    def __init__(self):
         self.custom_grid = QGridLayout()
         self.custom_grid.setVerticalSpacing(16)
         self.vanilla_grid = QGridLayout()
         self.vanilla_grid.setVerticalSpacing(16)
 
-        super().__init__(parent, "Command Menus", CommandMenuRandomizer.directory_name())
+        super().__init__("Command Menus", CommandMenuRandomizer.directory_name())
 
         layout = self.scroll_layout
-        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, 0, "Custom"))
-        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, 1, "In-Game"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, theme.RED, "Custom"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, theme.YELLOW, "In-Game"))
         layout.addStretch(1)
 
     def refresh_layout(self):
@@ -145,11 +129,11 @@ class CommandMenuViewerDialog(VisualsViewerDialog):
 
 class ItempicViewerDialog(VisualsViewerDialog):
 
-    def __init__(self, parent: Optional[QWidget]):
+    def __init__(self):
         self.no_custom_visuals_grid = QGridLayout()
         self.vertical_layout = QVBoxLayout()
 
-        super().__init__(parent, "Item Pictures", ItempicRandomizer.directory_name())
+        super().__init__("Item Pictures", ItempicRandomizer.directory_name())
 
         layout = self.scroll_layout
         layout.addLayout(self.no_custom_visuals_grid)
@@ -181,23 +165,23 @@ class ItempicViewerDialog(VisualsViewerDialog):
                         row = row + 1
                         column = 0
 
-                header_style = category_number % len(header_styles)
-                layout.addWidget(KH2Submenu.make_styled_frame(grid, header_style, category))
+                hue = theme.HUES[category_number % len(theme.HUES)]
+                layout.addWidget(KH2Submenu.make_styled_frame(grid, hue, category))
 
                 category_number = category_number + 1
 
 
 class RoomTransitionViewerDialog(VisualsViewerDialog):
 
-    def __init__(self, parent: Optional[QWidget]):
+    def __init__(self):
         self.custom_grid = QGridLayout()
         self.vanilla_grid = QGridLayout()
 
-        super().__init__(parent, "Room Transitions", RoomTransitionImageRandomizer.directory_name())
+        super().__init__("Room Transitions", RoomTransitionImageRandomizer.directory_name())
 
         layout = self.scroll_layout
-        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, 0, "Custom"))
-        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, 1, "In-Game"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, theme.RED, "Custom"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, theme.YELLOW, "In-Game"))
         layout.addStretch(1)
 
     def refresh_layout(self):
@@ -214,15 +198,15 @@ class RoomTransitionViewerDialog(VisualsViewerDialog):
 
 class EndingPictureViewerDialog(VisualsViewerDialog):
 
-    def __init__(self, parent: Optional[QWidget]):
+    def __init__(self):
         self.custom_grid = QGridLayout()
         self.vanilla_grid = QGridLayout()
 
-        super().__init__(parent, "Ending Pictures", EndingPictureRandomizer.directory_name())
+        super().__init__("Ending Pictures", EndingPictureRandomizer.directory_name())
 
         layout = self.scroll_layout
-        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, 0, "Custom"))
-        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, 1, "In-Game"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.custom_grid, theme.RED, "Custom"))
+        layout.addWidget(KH2Submenu.make_styled_frame(self.vanilla_grid, theme.YELLOW, "In-Game"))
         layout.addStretch(1)
 
     def refresh_layout(self):

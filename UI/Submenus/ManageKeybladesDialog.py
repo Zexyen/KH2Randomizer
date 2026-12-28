@@ -1,57 +1,39 @@
-from pathlib import Path
-from typing import Optional
-
 from PIL import Image
 from PySide6.QtCore import QSize
-from PySide6.QtGui import Qt
-from PySide6.QtWidgets import QDialog, QMenuBar, QMenu, QVBoxLayout, QWidget, QGridLayout, QLabel, QScrollArea, \
-    QFileDialog
+from PySide6.QtWidgets import QVBoxLayout, QGridLayout, QLabel
 
 from Class.seedSettings import SeedSettings
-from Module import appconfig, platformutils
+from Module import appconfig
 from Module.cosmeticsmods.keyblade import KeybladeRandomizer, ReplacementKeyblade
 from UI import theme, configui
 from UI.Submenus.KeybladePackageDialog import KeybladePackageDialog, KeybladeModImportDialog
 from UI.Submenus.SubMenu import KH2Submenu
 from UI.keybladeworker import ExtractVanillaKeybladesWorker, ImportCustomKeybladesWorker, ImportKh1KeybladePackWorker, \
     ImportBirthBySleepKeybladePackWorker
-from UI.qtlib import button, clear_layout, show_alert
+from UI.panels import choose_files, open_link, show_folder
+from UI.qtlib import button, clear_layout, menu_button, show_alert
+from UI.shell import Panel
 
 
-class ManageKeybladesDialog(QDialog):
+class ManageKeybladesDialog(Panel):
+    panel_width = 900
 
-    def __init__(self, parent: Optional[QWidget], settings: SeedSettings):
-        super().__init__(parent)
+    def __init__(self, settings: SeedSettings):
+        super().__init__()
         self.settings = settings
 
         self.setWindowTitle("Manage Keyblades")
 
-        menu_bar = QMenuBar()
-        file_menu = QMenu("File")
-        file_menu.addAction("Open Custom Keyblades Folder", self._open_custom_keyblades_folder)
-
-        import_menu = QMenu("Import")
-        import_menu.addAction("Add Keyblade(s) from .kh2randokb Files", self._import_keyblades)
-        import_menu.addAction("Add Keyblade(s) from OpenKH Mod", self._import_mod)
-        import_menu.addSeparator()
-        import_menu.addAction("Download KH1 Keyblade Pack (Zurphing)", self._import_kh1_keyblade_pack)
-        import_menu.addAction("Download BBS Keyblade Pack (Kite2810)", self._import_birth_by_sleep_keyblade_pack)
-
-        create_menu = QMenu("Create")
-        create_menu.addAction("Create .kh2randokb File", self._show_keyblade_packager)
-
-        menu_bar.addMenu(file_menu)
-        menu_bar.addMenu(import_menu)
-        menu_bar.addMenu(create_menu)
-
-        main = QVBoxLayout()
-        main.setContentsMargins(0, 0, 0, 0)
-        main.addWidget(menu_bar)
-
-        grid_scroll = QScrollArea()
-        grid_widget = QWidget()
-        grid_scroll.setWidget(grid_widget)
-        grid_scroll.setWidgetResizable(True)
+        self.footer = [
+            menu_button("Import", [
+                ("Add Keyblade(s) from .kh2randokb Files", self._import_keyblades),
+                ("Add Keyblade(s) from OpenKH Mod", self._import_mod),
+                ("Download KH1 Keyblade Pack (Zurphing)", self._import_kh1_keyblade_pack),
+                ("Download BBS Keyblade Pack (Kite2810)", self._import_birth_by_sleep_keyblade_pack),
+            ]),
+            button("Create .kh2randokb", self._show_keyblade_packager),
+            button("Open Custom Folder", self._open_custom_keyblades_folder),
+        ]
 
         custom_grid = QGridLayout()
         custom_grid.setHorizontalSpacing(4)
@@ -62,15 +44,10 @@ class ManageKeybladesDialog(QDialog):
         self.vanilla_grid = vanilla_grid
 
         scroll_layout = QVBoxLayout()
-        scroll_layout.addWidget(KH2Submenu.make_styled_frame(custom_grid, 0, "Custom"))
-        scroll_layout.addWidget(KH2Submenu.make_styled_frame(vanilla_grid, 1, "In-Game"))
+        scroll_layout.addWidget(KH2Submenu.make_styled_frame(custom_grid, theme.RED, "Custom"))
+        scroll_layout.addWidget(KH2Submenu.make_styled_frame(vanilla_grid, theme.YELLOW, "In-Game"))
         scroll_layout.addStretch(stretch=1)
-        grid_widget.setLayout(scroll_layout)
-        main.addWidget(grid_scroll)
-
-        self.setLayout(main)
-        self.setMinimumWidth(800)
-        self.setMinimumHeight(600)
+        self.setLayout(scroll_layout)
 
         self._refresh_custom_section()
         self._refresh_vanilla_section()
@@ -112,17 +89,14 @@ class ManageKeybladesDialog(QDialog):
             author_label = QLabel(keyblade.author)
 
             if keyblade.source:
-                source_label = QLabel(f'<a href="{keyblade.source}" style="color: {theme.LinkColor}">Source</a>')
-                source_label.setTextFormat(Qt.RichText)
-                source_label.setTextInteractionFlags(Qt.TextBrowserInteraction)
-                source_label.setOpenExternalLinks(True)
+                source_widget = button("Source", lambda url=keyblade.source: open_link(url))
             else:
-                source_label = QLabel("")
+                source_widget = QLabel("")
 
             grid.addWidget(itempic_label, row, 0)
             grid.addWidget(name_label, row, 1)
             grid.addWidget(author_label, row, 2)
-            grid.addWidget(source_label, row, 3)
+            grid.addWidget(source_widget, row, 3)
 
     def _open_custom_keyblades_folder(self):
         custom_visuals_path = appconfig.read_custom_visuals_path()
@@ -133,7 +107,7 @@ class ManageKeybladesDialog(QDialog):
         else:
             keyblades_path = custom_visuals_path / KeybladeRandomizer.directory_name()
             keyblades_path.mkdir(parents=True, exist_ok=True)
-            platformutils.open_folder(keyblades_path)
+            show_folder(keyblades_path)
 
     def _configure_custom_visuals(self):
         if configui.custom_visuals_folder_getter():
@@ -155,13 +129,11 @@ class ManageKeybladesDialog(QDialog):
         worker.start()
 
     def _show_keyblade_packager(self):
-        KeybladePackageDialog(self, self.settings).exec()
+        KeybladePackageDialog(self.settings).exec()
 
     def _import_keyblades(self):
-        file_dialog = QFileDialog(self)
-        file_names, _ = file_dialog.getOpenFileNames(self, filter="Randomizer Keyblades (*.kh2randokb)")
-        if len(file_names) > 0:
-            file_paths = [Path(file_name) for file_name in file_names]
+        file_paths = choose_files("Add Keyblade(s)", "Randomizer Keyblades (*.kh2randokb)")
+        if len(file_paths) > 0:
             worker = ImportCustomKeybladesWorker(keyblade_file_paths=file_paths)
             worker.finished.connect(self._refresh_custom_section)
             worker.start()
@@ -169,6 +141,5 @@ class ManageKeybladesDialog(QDialog):
             show_alert("No keyblades selected.", title="Import Keyblade(s)")
 
     def _import_mod(self):
-        dialog = KeybladeModImportDialog(self, self.settings)
-        dialog.exec()
+        KeybladeModImportDialog(self.settings).exec()
         self._refresh_custom_section()

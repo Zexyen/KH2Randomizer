@@ -1,254 +1,416 @@
-QWidget, QTabBar {{
+QMainWindow, #sheet {
     background-color: %(background-primary)s;
-    color: white;
-}}
+}
 
-QMenuBar {{
-    min-height: 32px;
+QWidget {
+    color: white;
+    font-family: KHMenu;
+    font-size: 17px;
+}
+
+QScrollArea, #qt_scrollarea_viewport, #scrollContent {
+    border: none;
+    background: transparent;
+}
+
+/* Rail: the command list on the left of the KH2 pause menu */
+#rail {
     background-color: %(background-dark)s;
-}}
+}
 
-QMenu::item {{
-    height: 24px;
-    border: 8px solid transparent;
-}}
+#rail QPushButton {
+    height: 48px;
+    padding: 0px 0px 0px 18px;
+    border: 2px solid transparent;
+    border-radius: 0px;
+    border-top-right-radius: 24px;
+    border-bottom-right-radius: 24px;
+    background: transparent;
+    color: #d5d5d5;
+    font-size: 18px;
+    text-align: left;
+}
 
-QMenuBar::item:selected, QMenu::item:selected {{
-    background-color: white;
-    color: black;
-}}
+#rail QPushButton:focus {
+    border-color: white;
+}
 
-/* Tabs are made to look like the KH2 stock items menu tabs */
-QTabWidget::pane {{
-    border: none;
-}}
-
-QTabBar:tab {{
-    padding-top: 2px;
-    padding-bottom: 2px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-left: 4px solid #6b1e1e;
-    border-right: 4px solid #270000;
-    border-top: 4px solid #975151;
-    border-bottom: 4px solid #270000;
-    background-color: #500000;
+#rail QPushButton:hover {
     color: white;
-    font-family: KHMenu;
-    font-size: 10.5pt;
-}}
+    background-color: #2b3036;
+}
 
-QTabBar:tab:selected, QTabBar:tab:hover {{
-    border: 4px solid #bf0000;
-    border-radius: 4px;
-}}
+#railTitle {
+    color: #fff34b;
+    font-size: 19px;
+    padding: 8px 0px 8px 18px;
+}
 
-QScrollArea {{
-  border: none;
-}}
+/* Tabs within a section */
+QPushButton[cssClass~="subTab"] {
+    height: 40px;
+    padding: 0px 16px;
+    border: 2px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-radius: 0px;
+    background: transparent;
+    color: #b9bfc6;
+}
 
-QGroupBox {{
-    font-family: KHMenu;
-    font-size: 10.5pt;
-    text-transform: none;
-}}
+QPushButton[cssClass~="subTab"]:checked {
+    border: 2px solid transparent;
+    border-bottom: 3px solid #fff34b;
+    background: transparent;
+    color: white;
+}
 
-QLabel {{
-    font-family: KHMenu;
-    font-size: 10.5pt;
-    margin-top: -1px;
-    margin-bottom: -1px;
-}}
+QPushButton[cssClass~="subTab"]:hover {
+    color: white;
+    background-color: rgba(255, 255, 255, 30);
+}
 
-QLabel[cssClass~="header"] {{
-    font-size: 15pt;
-}}
+QPushButton[cssClass~="subTab"]:focus {
+    border: 2px solid white;
+    border-radius: 8px;
+}
 
-QLabel[cssClass~="groupHeader"] {{
-    font-size: 12pt;
-}}
+QLabel {
+    background: transparent;
+}
 
-QLineEdit {{
-    min-height: 16px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-    padding-left: 16px;
-    padding-right: 16px;
-    border: none;
-    border-radius: 12px;
-    background-color: #00000a;
-    font-family: KHMenu;
-    font-size: 12pt;
-}}
+QLabel:disabled {
+    color: #7d838b;
+}
 
-QLineEdit[cssClass~="biggerLineEdit"], QInputDialog > QLineEdit {{
-    min-height: 20px;
-    font-size: 15pt;
-    border-radius: 14px;
-}}
+QLabel[cssClass~="header"] {
+    font-size: 22px;
+}
+
+QLabel[cssClass~="body"], #helpText {
+    font-family: "Noto Sans", "Segoe UI", sans-serif;
+    font-size: 16px;
+    color: #dde1e6;
+}
+
+QLabel[cssClass~="glyph"] {
+    min-width: 26px;
+    min-height: 26px;
+    max-height: 26px;
+    padding: 0px 5px;
+    border-radius: 6px;
+    background-color: #dfe3e8;
+    color: #111111;
+    font-family: "Noto Sans", "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+#helpBar {
+    background-color: %(background-dark)s;
+}
+
+QLineEdit {
+    min-height: 40px;
+    padding: 0px 18px;
+    border: 2px solid transparent;
+    border-radius: 22px;
+    background-color: %(field-background)s;
+    selection-background-color: %(selection-color)s;
+}
+
+QLineEdit:focus, QPushButton:focus, QComboBox:focus, QAbstractSpinBox:focus, QAbstractItemView:focus,
+QPlainTextEdit:focus {
+    border: 2px solid white;
+}
 
 /* Check boxes are left normal-looking when unchecked, but made to look like an enabled ability when checked */
-QCheckBox {{
-    height: 24px;
-    font-family: KHMenu;
-    font-size: 10.5pt;
-}}
+QCheckBox {
+    min-height: 44px;
+    spacing: 12px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+}
 
-QCheckBox:disabled {{
-    color: #666666;
-}}
+QCheckBox:focus {
+    border: 2px solid white;
+}
 
-QCheckBox::indicator {{
-    width: 20px;
-    height: 20px;
-}}
+/* An option row draws its own focus outline around the whole row */
+QCheckBox[inRow="true"]:focus, QComboBox[inRow="true"]:focus, QAbstractSpinBox[inRow="true"]:focus {
+    border: 2px solid transparent;
+}
 
-QCheckBox::indicator:unchecked {{
-    background-color: #FFFFFF;
-    border-radius: 4px;
-}}
+QCheckBox:disabled {
+    color: #7d838b;
+}
 
-QCheckBox::indicator:checked {{
+QCheckBox::indicator {
+    width: 26px;
+    height: 26px;
+}
+
+QCheckBox::indicator:unchecked {
+    background-color: #ffffff;
+    border: 3px solid transparent;
+    border-radius: 7px;
+    background-clip: padding;
+}
+
+QCheckBox::indicator:unchecked:disabled {
+    background-color: #7d838b;
+}
+
+QCheckBox::indicator:checked {
+    border: 3px solid transparent;
     image: url(%(ability-on)s);
-}}
+}
 
 /* Combo boxes, spin boxes, and buttons are made to look like some buttons on in-game menus */
-QComboBox, QAbstractSpinBox {{
-    height: 24px;
-    padding-left: 8px;
-    padding-right: 8px;
-    margin: 0px;
-    border-radius: 12px;
-    background-color: #00000a;
-    color: white;
-    font-family: KHMenu;
-    font-size: 12pt;
-}}
+QComboBox {
+    min-height: 40px;
+    padding: 0px 14px 0px 18px;
+    border: 2px solid transparent;
+    border-radius: 22px;
+    background-color: %(field-background)s;
+}
 
-QAbstractSpinBox {{
-    padding-top: -2px;
-    padding-bottom: -2px;
-}}
-
-QComboBox:disabled {{
-    background-color: #666666;
-    color: #cccccc;
-}}
-
-QComboBox::drop-down {{
+QComboBox::drop-down {
     border: none;
-}}
+    width: 28px;
+}
 
-QAbstractSpinBox::up-button {{
-    border: none;
-    subcontrol-origin: border;
-    subcontrol-position: top right;
-}}
-
-QAbstractSpinBox::down-button {{
-    border: none;
-    subcontrol-origin: border;
-    subcontrol-position: bottom right;
-}}
-
-QComboBox::down-arrow, QAbstractSpinBox::down-arrow {{
-    padding-right: 8px;
-    padding-left: 0px;
-    width: 8px;
-    height: 8px;
+QComboBox::down-arrow {
+    width: 12px;
+    height: 12px;
     image: url(%(down-arrow)s);
-}}
+}
 
-QAbstractSpinBox::up-arrow {{
-    padding-right: 8px;
-    padding-left: 0px;
-    width: 8px;
-    height: 8px;
-    image: url(%(up-arrow)s);
-}}
+QComboBox:disabled, QAbstractSpinBox:disabled {
+    background-color: #3a3f46;
+    color: #9aa0a8;
+}
 
-QPushButton {{
-    height: 24px;
-    padding-left: 16px;
-    padding-right: 16px;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #5f5f66, stop: 0.1 #64646B, stop: 0.11 #00000a, stop: 1.0 #00000a);
-    color: white;
-    font-family: KHMenu;
-    font-size: 12pt;
-    qproperty-iconSize: 24px;
-}}
+/* The minus and plus buttons sit on either side of the value, each big enough for a fingertip */
+QAbstractSpinBox {
+    min-height: 40px;
+    min-width: 130px;
+    padding: 0px;
+    border: 2px solid transparent;
+    border-radius: 22px;
+    background-color: %(field-background)s;
+    selection-background-color: transparent;
+    selection-color: white;
+}
 
-QPushButton[cssClass~="toggle"]:!checked {{
-    background-color: #00000a;
-    color: #999999;
-}}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 46px;
+    height: 44px;
+    border: none;
+    border-radius: 22px;
+}
 
-QPushButton:checked {{
-    border: 1px solid %(selection-border-color)s;
+QAbstractSpinBox::up-button {
+    subcontrol-position: center right;
+}
+
+QAbstractSpinBox::down-button {
+    subcontrol-position: center left;
+}
+
+QAbstractSpinBox::up-button:pressed, QAbstractSpinBox::down-button:pressed {
     background-color: %(selection-color)s;
-}}
+}
 
-QPushButton:disabled {{
-    border: 1px solid transparent;
-    background-color: #666666;
-    color: #cccccc;
-}}
+QAbstractSpinBox::up-arrow {
+    width: 16px;
+    height: 16px;
+    image: url(%(plus)s);
+}
 
-QPushButton:hover, QPushButton[cssClass~="toggle"]:!checked:hover {{
-    border: 1px solid transparent;
+QAbstractSpinBox::down-arrow {
+    width: 16px;
+    height: 16px;
+    image: url(%(minus)s);
+}
+
+QPushButton {
+    height: 40px;
+    padding: 0px 20px;
+    border: 2px solid transparent;
+    border-radius: 22px;
+    background-color: %(field-background)s;
+    qproperty-iconSize: 24px;
+}
+
+QPushButton:checked {
+    border: 2px solid %(selection-border-color)s;
+    background-color: %(selection-color)s;
+}
+
+QPushButton:hover {
+    background-color: #2f3b6b;
+}
+
+QPushButton:pressed {
     background-color: white;
     color: black;
-}}
+}
 
-QPushButton::menu-indicator {{
-    width: 0px;
-    height: 0px;
-    image: none;
-}}
+QPushButton:disabled {
+    background-color: #3a3f46;
+    color: #9aa0a8;
+}
 
-QListView {{
-    background-color: %(background-dark)s
-}}
+QPushButton[cssClass~="primary"] {
+    border: 2px solid #ff8080;
+    background-color: #8d0f12;
+}
 
-QListView::item {{
-    height: 24px;
-    border: 1px solid transparent;
-    background-color: #00000a;
-    color: white;
-}}
+QPushButton[cssClass~="primary"]:hover {
+    background-color: #b3161a;
+}
 
-QListView::item {{
-    border: 1px solid transparent;
+QPushButton[cssClass~="primary"]:disabled {
+    border: 2px solid transparent;
+    background-color: #3a3f46;
+}
+
+QPushButton[cssClass~="primary"]:focus {
+    border: 2px solid white;
+}
+
+/* One choice in a list panel */
+QPushButton[cssClass~="choice"] {
+    height: 52px;
+    border-radius: 28px;
     background-color: transparent;
-    color: #cccccc;
-}}
+    text-align: left;
+    font-size: 18px;
+}
 
-QListView[cssClass~="grid"]::item {{
-    border: 1px solid #cccccc;
-}}
+QPushButton[cssClass~="choice"]:checked {
+    border: 2px solid transparent;
+    background-color: %(selection-color)s;
+}
 
-QListView::item:selected {{
+QPushButton[cssClass~="choice"]:hover {
+    background-color: #2b3036;
+}
+
+QPushButton[cssClass~="choice"]:focus {
+    border: 2px solid white;
+}
+
+/* Segments of a Random/Vanilla/Junk selector */
+QPushButton[cssClass~="segment"] {
+    height: 34px;
+    padding: 0px 9px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background: transparent;
+    color: #9aa0a8;
+    font-size: 14px;
+}
+
+QPushButton[cssClass~="segment0"]:checked {
     border: 1px solid %(selection-border-color)s;
     background-color: %(selection-color)s;
     color: white;
-}}
+}
 
-QToolTip {{
-    border: 1px solid white;
-    background-color: %(background-dark)s;
+QPushButton[cssClass~="segment1"]:checked {
+    border: 1px solid #c663f5;
+    background-color: #422169;
     color: white;
-    font-size: 10.5pt;
-}}
+}
+
+QPushButton[cssClass~="segment2"]:checked {
+    background-color: #444a52;
+    color: white;
+}
+
+QPushButton[cssClass~="segment"]:disabled {
+    color: #7d838b;
+}
+
+#segmented {
+    border-radius: 21px;
+    background-color: %(field-background)s;
+}
+
+QListView, QTableView, QPlainTextEdit {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-color: %(field-background)s;
+    alternate-background-color: %(background-primary)s;
+    gridline-color: %(background-primary)s;
+    font-family: "Noto Sans", "Segoe UI", sans-serif;
+    font-size: 16px;
+    outline: none;
+}
+
+QListView::item {
+    min-height: 44px;
+    padding: 0px 10px;
+    border: 1px solid transparent;
+}
+
+QTableView::item {
+    padding: 4px 8px;
+}
+
+QListView::item:selected, QTableView::item:selected {
+    border: 1px solid %(selection-border-color)s;
+    background-color: %(selection-color)s;
+    color: white;
+}
+
+QHeaderView::section {
+    padding: 8px;
+    border: none;
+    background-color: #032169;
+    color: #63c6f5;
+}
+
+QScrollBar:vertical {
+    width: 12px;
+    margin: 0px;
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    height: 12px;
+    margin: 0px;
+    background: transparent;
+}
+
+QScrollBar::handle {
+    min-width: 40px;
+    min-height: 40px;
+    margin: 2px;
+    border-radius: 4px;
+    background-color: #8a929c;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0px;
+    height: 0px;
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
 
 /* Progress bar is made to look like a health bar */
-QProgressBar {{
-    height: 12px;
-    border: 4px solid #000c06;
+QProgressBar {
+    min-height: 12px;
+    max-height: 12px;
+    border: 3px solid #000c06;
     background-color: #222222;
-}}
+}
 
-QProgressBar::chunk {{
+QProgressBar::chunk {
     background-color: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #b2f645, stop: 1.0 #2dc32e);
-}}
+}
