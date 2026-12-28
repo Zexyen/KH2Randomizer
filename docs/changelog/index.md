@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.1 (2026-12-28)
+
+Bugfixes
+* The Linux AppImage should no longer crash on startup in gamescope, or on any other X11 session
+
 ## 4.0.0 (2026-12-28)
 
 Features
