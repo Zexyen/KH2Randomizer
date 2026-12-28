@@ -158,8 +158,22 @@ def test_controller_can_reach_every_option(app, window, section):
                 if app.focusWidget() not in reached:
                     reached.add(app.focusWidget())
                     frontier.append(app.focusWidget())
-        missed = set(navigator._focusable(window.body)) - reached - set(window.rail_buttons.buttons())
+        missed = set(navigator._focusable(window.body)) - reached
+        assert set(window.rail_buttons.buttons()) <= reached
+        assert {button.text() for button in menu.tab_buttons.buttons() if button.isVisible() and button not in reached} == set()
         assert not missed, [(type(widget).__name__, widget.property("helpTitle"), getattr(widget, "text", str)(), widget.toolTip()) for widget in missed]
+
+
+def test_arrows_go_from_the_sections_to_the_tabs_to_the_options(app, window):
+    menu = window.widgets[0]
+    menu._show_tab(0)
+    window.rail_buttons.button(0).setFocus()
+    window.navigator.move("down")
+    assert app.focusWidget() is window.rail_buttons.button(1)
+
+    menu.tab_buttons.button(0).setFocus()
+    window.navigator.move("down")
+    assert app.focusWidget() is next(iter(menu.tristate_selectors.values()))
 
 
 def test_controller_changes_each_kind_of_option(app, window):

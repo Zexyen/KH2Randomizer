@@ -236,16 +236,22 @@ class Navigator(QObject):
 
     @staticmethod
     def _focusable(root: QWidget) -> list[QWidget]:
+        def accepts_focus(widget: QWidget) -> bool:
+            # Qt takes tab focus away from every button in a group but the checked one, which are most sections and tabs
+            in_group = isinstance(widget, QAbstractButton) and widget.group() is not None
+            return bool(widget.focusPolicy() & (Qt.ClickFocus if in_group else Qt.TabFocus))
+
         return [
             widget for widget in root.findChildren(QWidget)
-            if widget.focusPolicy() & Qt.TabFocus and widget.isVisible() and widget.isEnabled()
+            if accepts_focus(widget) and widget.isVisible() and widget.isEnabled()
             and widget.focusProxy() is None and type(widget) is not QScrollArea
             # the text inside of a number belongs to the number
             and not isinstance(widget.parentWidget(), QAbstractSpinBox)
         ]
 
     def _tab(self, step: int):
-        candidates = self._focusable(self.window.active_root())
+        focusable = self._focusable(self.window.active_root())
+        candidates = [widget for widget in focusable if widget.focusPolicy() & Qt.TabFocus]
         if not candidates:
             return
         focused = QApplication.focusWidget()
@@ -298,6 +304,10 @@ class Navigator(QObject):
             if not same_area and widget.visibleRegion().isEmpty():
                 continue
             rect = self._rect(root, widget, whole_row=bool(dy))
+            other_area = self._scroll_area(widget)
+            if not same_area and other_area is not None:
+                # A row that's half scrolled out of view would otherwise seem to be behind the tabs above it
+                rect &= self._rect(root, other_area.viewport(), whole_row=False)
             offset = rect.center() - origin.center()
             if dx:
                 ahead = offset.x() * dx
@@ -309,8 +319,9 @@ class Navigator(QObject):
                 overlapping = rect.top() < origin.bottom() and origin.top() < rect.bottom()
             if ahead <= 0 or overlapping:
                 continue
-            # Finish the current list before moving on to whatever is above or below it
-            score = (bool(dy) and not same_area, ahead + 3 * aside + abs(offset.y() if dx else offset.x()) / 10)
+            # Stay in the row when going sideways, and finish the current list before going to what's above or below it
+            leaving = aside > 0 if dx else area is not None and not same_area
+            score = (leaving, ahead + 3 * aside + abs(offset.y() if dx else offset.x()) / 10)
             if best is None or score < best[0]:
                 best = (score, widget)
         return best[1] if best else None
