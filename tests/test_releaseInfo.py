@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 from UI.GithubInfo import releaseInfo
 
@@ -80,3 +81,21 @@ def test_truncated_download_does_not_replace_target(monkeypatch, tmp_path):
     assert info.download_release() is False
     assert target.read_bytes() == b"original"
     assert not Path(str(target) + ".tmp").exists()
+
+
+def test_updates_come_from_the_fork_and_skip_invalid_tags(monkeypatch):
+    urls = []
+    asset = _asset(releaseInfo.LINUX_ASSET_NAME)
+    releases = [{**_release([asset]), "tag_name": tag} for tag in ("3.3.1-QT_Fix", "9.0.0", "1.0.0")]
+
+    def get(url, **kwargs):
+        urls.append(url)
+        return SimpleNamespace(ok=True, json=lambda: releases)
+
+    monkeypatch.setattr(releaseInfo.requests, "get", get)
+    monkeypatch.setattr(releaseInfo.platformutils, "is_windows", lambda: False)
+
+    updates = releaseInfo.KH2RandomizerGithubReleases().get_update_infos()
+
+    assert [str(update.version) for update in updates] == ["9.0.0"]
+    assert urls == ["https://api.github.com/repos/Zexyen/KH2Randomizer/releases"]
