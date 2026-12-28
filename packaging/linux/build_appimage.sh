@@ -18,7 +18,7 @@ PYTHON=${PYTHON:-.venv/bin/python}
 BUILD_DIR=build/appimage
 APPDIR="$BUILD_DIR/AppDir"
 OUTPUT_NAME="KH2.Randomizer-x86_64.AppImage"
-APPIMAGETOOL_SHA256="a6d71e2b6cd66f8e8d16c37ad164658985e0cf5fcaa950c90a482890cb9d13e0"
+APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
 MAX_GLIBC_VERSION=${MAX_GLIBC_VERSION:-2.36}
 
 if [ ! -f extracted_data.zip ]; then
@@ -51,7 +51,7 @@ if ! command -v "$APPIMAGETOOL" >/dev/null 2>&1; then
     if [ ! -x "$APPIMAGETOOL" ]; then
         echo "Downloading appimagetool..."
         curl -fL -o "$APPIMAGETOOL" \
-            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
         chmod +x "$APPIMAGETOOL"
     fi
     echo "$APPIMAGETOOL_SHA256  $APPIMAGETOOL" | sha256sum --check -
