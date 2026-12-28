@@ -8,16 +8,26 @@ from List.location import landofdragons, spaceparanoids, weaponslot, donaldbonus
     summonlevel, agrabah, disneycastle, hundredacrewood, olympuscoliseum, beastscastle, halloweentown, portroyal, \
     hollowbastion, pridelands, simulatedtwilighttown, twilighttown, worldthatneverwas, atlantica, synthesis, \
     puzzlereward, soralevel
-from List.location.graph import LocationGraphBuilder, START_NODE, RequirementEdge, RequirementFunction
+from List.location.graph import LocationGraphBuilder, START_NODE, RequirementEdge, RequirementFunction, \
+    always_available
 from Module.RandomizerSettings import RandomizerSettings
 
 
 # updated function to allow for multiple incoming connections to enforce multiple constraints
 def get_all_parent_edge_requirements(
         node_id: str,
-        graph: Graph
+        graph: Graph,
+        known: Optional[dict[str, RequirementFunction]] = None
 ) -> RequirementFunction:
-    # base_requirement = lambda inv : True
+    """
+    Returns a function that checks everything needed to get to a node. Pass the same `known` dictionary when calling this
+    for many nodes of a graph, so the functions for shared parents are only made once.
+    """
+    if known is None:
+        known = {}
+    elif node_id in known:
+        return known[node_id]
+
     non_strict_requirements = []
     strict_requirements = []
 
@@ -25,24 +35,32 @@ def get_all_parent_edge_requirements(
         # we want to collate the parent requirements in the proper arrangement. 
         #   If we have non-strict edges, only one of the parent edges is needed to enter this node.
         source, _ = graph.edge_by_id(edge)
-        parent_requirements = get_all_parent_edge_requirements(source, graph)
-        # if debug_mode:
-        #     parent_requirements([])
+        parent_requirements = get_all_parent_edge_requirements(source, graph, known)
         data: RequirementEdge = graph.edge_data(edge)
         # condition to get to here through this parent
-        if data.requirement is not None:
-            requirement = lambda inv, this_req=data.requirement, par_req=parent_requirements : this_req(inv) and par_req(inv)
+        if data.requirement is None or data.requirement is always_available:
+            requirement = parent_requirements
+        elif parent_requirements is always_available:
+            requirement = data.requirement
         else:
-            requirement = lambda inv, par_req=parent_requirements: par_req(inv)
+            requirement = lambda inv, this_req=data.requirement, par_req=parent_requirements : this_req(inv) and par_req(inv)
         if data.strict:
             strict_requirements.append(requirement)
         else:
             non_strict_requirements.append(requirement)
     if len(non_strict_requirements) > 0:
         #convert the non-strict requirements into a strict with with an or condition
-        new_strict_func = lambda inv, non_s_req=non_strict_requirements: any([r(inv) for r in non_s_req])
-        strict_requirements.append(new_strict_func)
-    this_requirement = lambda inv, s_req=strict_requirements : all([r(inv) for r in s_req])
+        if always_available not in non_strict_requirements:
+            strict_requirements.append(lambda inv, non_s_req=non_strict_requirements: any(r(inv) for r in non_s_req))
+
+    strict_requirements = [r for r in strict_requirements if r is not always_available]
+    if len(strict_requirements) == 0:
+        this_requirement = always_available
+    elif len(strict_requirements) == 1:
+        this_requirement = strict_requirements[0]
+    else:
+        this_requirement = lambda inv, s_req=strict_requirements : all(r(inv) for r in s_req)
+    known[node_id] = this_requirement
     return this_requirement
 
 

@@ -14,18 +14,19 @@ RequirementFunction = Callable[[list[int]], bool]
 START_NODE = "Starting"
 
 
+def always_available(_: list[int]) -> bool:
+    """The requirement for anything that doesn't need items. Shared, so that it can be recognized and skipped."""
+    return True
+
+
 class DefaultLogicGraph:
     def __init__(self, node_ids : Enum = None):
         # makes a dictionary of all unique ordered pairs
-        self.logic = {}
-        self.logic[START_NODE] = {}
-        if node_ids is not None:
-            for i in list(node_ids):
-                self.logic[START_NODE][i] = lambda inv : True
-                self.logic[i] = {}
-                for j in list(node_ids):
-                    if i!=j:
-                        self.logic[i][j] = lambda inv : True
+        nodes = [] if node_ids is None else list(node_ids)
+        self.logic = {START_NODE: dict.fromkeys(nodes, always_available)}
+        for node in nodes:
+            self.logic[node] = dict.fromkeys(nodes, always_available)
+            del self.logic[node][node]
         
     def has_rule(self,node1,node2):
         if node1 in self.logic and node2 in self.logic[node1]:
@@ -34,10 +35,7 @@ class DefaultLogicGraph:
 
     def merge(self, other: 'DefaultLogicGraph'):
         for start_node, out_edges in other.logic.items():
-            if start_node not in self.logic:
-                self.logic[start_node] = {}
-            for end_node, rule in out_edges.items():
-                self.logic[start_node][end_node] = rule
+            self.logic.setdefault(start_node, {}).update(out_edges)
 
 class LocationNode:
 

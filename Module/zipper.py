@@ -47,10 +47,6 @@ from Module import atkpRandomizer
 from Module.atkpRandomizer import atkpRandomizerClass
 
 
-def noop(self, *args, **kw):
-    pass
-
-
 def number_to_bytes(item) -> tuple[int, int]:
     # for byte1, find the most significant bits from the item Id
     item_byte1 = item >> 8
@@ -357,7 +353,6 @@ class SeedZip:
         spoiler_log_output: Optional[str] = None
         enemy_log_output: Optional[str] = None
         with ZipFile(zip_data, "w", ZIP_DEFLATED) as out_zip:
-            yaml.emitter.Emitter.process_tag = noop
             mod = SeedModBuilder(title, out_zip)
             mod.add_base_assets()
             mod.add_base_messages(
