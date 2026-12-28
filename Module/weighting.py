@@ -244,6 +244,14 @@ class LocationWeights:
             return (regular_weight + reverse_weight) // 2
         
 
+    def get_weights(self, item_type: itemType, locations: list[KH2Location]) -> list[int]:
+        """ Returns the weights that should be used for an item of the given type at each of the given locations. """
+        weights = self.weights[item_type]
+        if weights.count(weights[0]) == len(weights):
+            # Most items have no bias, so the depth of the location doesn't matter
+            return [weights[0]] * len(locations)
+        return [self.get_weight(item_type, location) for location in locations]
+
     def get_weight(self, item_type: itemType, location: KH2Location) -> int:
         """ Returns the weight that should be used for an item of the given type at the given location. """
         depth_or_depths = self.get_depth(location)

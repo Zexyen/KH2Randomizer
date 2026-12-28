@@ -180,6 +180,8 @@ class Randomizer:
         self.num_available_items = None
         self.starting_item_ids: list[int] = []
         self.assignments: list[ItemAssignment] = []
+        # The same assignments as above, to look them up without going through the whole list
+        self.assignments_by_location: dict[KH2Location, ItemAssignment] = {}
         self.donald_assignments: list[ItemAssignment] = []
         self.goofy_assignments: list[ItemAssignment] = []
         self.equipment_assignments: list[ItemAssignment] = []
@@ -878,7 +880,9 @@ class Randomizer:
                 pop_world_from_list()
                 continue
             chosen_checks = missing_items(acquired_items,chosen_checks)
-            sphere_1 = [loc for loc in valid_locations if locationType.Level not in loc.LocationTypes and validator.is_location_available(acquired_items + chosen_checks,loc) and loc not in accessible_locations]
+            is_available = validator.availability_check(acquired_items + chosen_checks)
+            already_accessible = set(accessible_locations)
+            sphere_1 = [loc for loc in valid_locations if locationType.Level not in loc.LocationTypes and is_available(loc) and loc not in already_accessible]
             if settings.extended_placement_logic:
                 sphere_1 = [loc for loc in sphere_1 if loc.Description!=hb.CheckLocation.DataDemyxApBoost]
 
@@ -985,22 +989,31 @@ class Randomizer:
     def get_accessible_locations(self, valid_locations, validator, aux_items = None):
         if aux_items is None:
             aux_items = []
-        acquired_item_locations = []
         acquired_items = []
         sphere_0 = []
         found_new_item = True
+        # both struggle locations have the same item, so only count one of them
+        remaining_assignments = [
+            assignment for assignment in self.assignments
+            if assignment.location.LocationCategory is not locationCategory.WEAPONSLOT
+            and assignment.location.Description != stt.CheckLocation.StruggleWinnerChampionBelt
+        ]
         # check if any of the already assigned locations are valid right now, and if so, add their item to current inventory
         while found_new_item:
             found_new_item = False
             # get unassigned locations that are available
-            sphere_0 = [loc for loc in valid_locations if validator.is_location_available(self.starting_item_ids + acquired_items + aux_items,loc)]
+            is_available = validator.availability_check(self.starting_item_ids + acquired_items + aux_items)
+            sphere_0 = [loc for loc in valid_locations if is_available(loc)]
             # get already assigned items from available locations
-            for assignment in self.assignments:
-                if assignment.location.LocationCategory is not locationCategory.WEAPONSLOT and assignment.location not in acquired_item_locations and validator.is_location_available(self.starting_item_ids + acquired_items + aux_items, assignment.location):
-                    if assignment.location.Description != stt.CheckLocation.StruggleWinnerChampionBelt:
-                        acquired_item_locations.append(assignment.location)
-                        acquired_items.extend([i.Id for i in assignment.items()])
-                        found_new_item = True
+            still_unavailable = []
+            for assignment in remaining_assignments:
+                if is_available(assignment.location):
+                    acquired_items.extend([i.Id for i in assignment.items()])
+                    is_available = validator.availability_check(self.starting_item_ids + acquired_items + aux_items)
+                    found_new_item = True
+                else:
+                    still_unavailable.append(assignment)
+            remaining_assignments = still_unavailable
         return acquired_items,sphere_0
 
     def assign_plando_like_items(self, settings, item_pool, valid_locations):
@@ -1102,12 +1115,11 @@ class Randomizer:
                     f"Somehow, can't assign an item because there are no valid locations for {item.Name}."
                 )
 
-            random_location: KH2Location = random.choices(location_pool, weights)[
-                0
-            ]
+            index = random.choices(range(len(location_pool)), weights)[0]
+            random_location: KH2Location = location_pool[index]
             if item.ItemType not in random_location.InvalidChecks:
                 if self.assign_item(random_location, item):
-                    location_pool.remove(random_location)
+                    del location_pool[index]
                     locations_to_remove.append(random_location)
 
                     struggle_pair = self._maybe_assign_struggle_pair(
@@ -1143,12 +1155,11 @@ class Randomizer:
                         f"Somehow, can't assign an item because there are no valid locations for {item.Name}."
                     )
 
-                random_location: KH2Location = random.choices(valid_locations, weights)[
-                    0
-                ]
+                index = random.choices(range(len(valid_locations)), weights)[0]
+                random_location: KH2Location = valid_locations[index]
                 if item.ItemType not in random_location.InvalidChecks:
                     if self.assign_item(random_location, item):
-                        valid_locations.remove(random_location)
+                        del valid_locations[index]
 
                         struggle_pair = self._maybe_assign_struggle_pair(
                             random_location, item, valid_locations
@@ -1165,11 +1176,7 @@ class Randomizer:
     def compute_location_weights(
         self, item: KH2Item, location_pool: list[KH2Location]
     ) -> list[int]:
-        loc_weights = self.location_weights
-        result = [
-            loc_weights.get_weight(item.ItemType, loc) for loc in location_pool
-        ]
-        return result
+        return self.location_weights.get_weights(item.ItemType, location_pool)
 
     def assign_junk_locations(
         self, settings: RandomizerSettings, locations: list[KH2Location]
@@ -1455,20 +1462,23 @@ class Randomizer:
             locationCategory.HYBRIDBONUS,
         ]
 
-        assigned_items = party_member_assigned_items
-        if assigned_items is None:
-            assigned_items = self.assignments
-
         if item.ItemType in location.InvalidChecks and not override_invalid:
             raise GeneratorException(
                 f"Trying to assign {item} to {location} even though it's invalid."
             )
 
-        assignment = next(
-            filter(lambda a: a.location == location, assigned_items), None
-        )
+        if party_member_assigned_items is None:
+            assignment = self.assignments_by_location.get(location)
+        else:
+            assignment = next((a for a in party_member_assigned_items if a.location == location), None)
+
         if assignment is None:
-            assigned_items.append(ItemAssignment(location, item))
+            assignment = ItemAssignment(location, item)
+            if party_member_assigned_items is None:
+                self.assignments.append(assignment)
+                self.assignments_by_location[location] = assignment
+            else:
+                party_member_assigned_items.append(assignment)
             all_slots_filled = not double_item
         else:
             if assignment.item is None:

@@ -26,8 +26,8 @@ _SATURATION_INDEX = 1
 _VALUE_INDEX = 2
 _ALPHA_INDEX = 3
 
-MaskCondition = Callable[[tuple[int, int]], bool]
-ColorCondition = Callable[[Optional[float]], bool]
+# Takes one color component of every pixel in an image, returns which of the pixels match
+ColorCondition = Callable[[ndarray], ndarray]
 
 # In most cases, the difference between 90-180 is pretty minimal (various degrees of blue-green), and including all of
 # them makes the random colors feel a bit too biased to blue-green. We'll keep 120 as our "green" and 180 as our "cyan"
@@ -35,8 +35,8 @@ ColorCondition = Callable[[Optional[float]], bool]
 available_random_hues: list[int] = [0, 30, 60, 120, 180, 210, 240, 270, 300, 330]
 
 
-def _default_color_condition(color: Optional[float]) -> bool:
-    return color is not None
+def _default_color_condition(color: ndarray) -> ndarray:
+    return np.ones(color.shape, dtype="bool")
 
 
 class HsvaConditions:
@@ -56,17 +56,11 @@ class HsvaConditions:
         self.value_condition = value_condition
         self.alpha_condition = alpha_condition
 
-    def matches(
-            self,
-            hue: Optional[float],
-            saturation: Optional[float],
-            value: Optional[float],
-            alpha: Optional[float]
-    ) -> bool:
+    def matches(self, hue: ndarray, saturation: ndarray, value: ndarray, alpha: ndarray) -> ndarray:
         return self.hue_condition(hue) \
-            and self.saturation_condition(saturation) \
-            and self.value_condition(value) \
-            and self.alpha_condition(alpha)
+            & self.saturation_condition(saturation) \
+            & self.value_condition(value) \
+            & self.alpha_condition(alpha)
 
 
 class PixelMatchingConditions:
@@ -74,33 +68,19 @@ class PixelMatchingConditions:
 
     def __init__(self, masks: list[Optional[ndarray]], hsva_conditions: Optional[HsvaConditions]):
         super().__init__()
-        self.mask_conditions: list[Optional[MaskCondition]] = []
-        for mask in masks:
-            self.mask_conditions.append(_make_mask_condition(mask))
+        self.masks = masks
         self.hsva_conditions = hsva_conditions
 
-    def matches(
-            self,
-            x: int,
-            y: int,
-            group_index: int,
-            hue: Optional[float],
-            saturation: Optional[float],
-            value: Optional[float],
-            alpha: Optional[float],
-    ) -> bool:
-        mask_condition: Optional[MaskCondition] = None
-        if group_index in range(len(self.mask_conditions)):
-            mask_condition = self.mask_conditions[group_index]
-        if mask_condition is not None:
-            coordinates = (x, y)
-            return mask_condition(coordinates)
+    def matches(self, group_index: int, hue: ndarray, saturation: ndarray, value: ndarray, alpha: ndarray) -> ndarray:
+        """Returns which pixels match, given the color components of every pixel in an image."""
+        mask = self.masks[group_index] if group_index < len(self.masks) else None
+        if mask is not None:
+            height, width = hue.shape
+            return mask[:height, :width]
+        elif self.hsva_conditions is not None:
+            return self.hsva_conditions.matches(hue=hue, saturation=saturation, value=value, alpha=alpha)
         else:
-            hsva_conditions = self.hsva_conditions
-            if hsva_conditions is None:
-                return False
-            else:
-                return hsva_conditions.matches(hue=hue, saturation=saturation, value=value, alpha=alpha)
+            return np.zeros(hue.shape, dtype="bool")
 
 
 class RecolorDefinition:
@@ -207,37 +187,23 @@ def recolor_image(rgb_array: ndarray, recolor_definitions: list[RecolorDefinitio
     values = hsv_array[..., _VALUE_INDEX]
     alphas = hsv_array[..., _ALPHA_INDEX]
 
-    x_dimension, y_dimension, _ = hsv_array.shape
-    for x in range(x_dimension):
-        for y in range(y_dimension):
-            hue: Optional[float] = hues[x, y]
-            saturation: Optional[float] = saturations[x, y]
-            value: Optional[float] = values[x, y]
-            alpha: Optional[float] = alphas[x, y]
-            for recolor_definition in recolor_definitions:
-                matches = recolor_definition.conditions.matches(
-                    x=x,
-                    y=y,
-                    group_index=group_index,
-                    hue=hue,
-                    saturation=saturation,
-                    value=value,
-                    alpha=alpha,
-                )
-                if matches:
-                    hues[x, y] = recolor_definition.new_hue
+    # Only the first matching definition applies to a pixel
+    remaining = np.ones(hues.shape, dtype="bool")
+    for recolor_definition in recolor_definitions:
+        matches = remaining & recolor_definition.conditions.matches(
+            group_index=group_index,
+            hue=hues,
+            saturation=saturations,
+            value=values,
+            alpha=alphas,
+        )
+        remaining &= ~matches
 
-                    new_saturation = recolor_definition.new_saturation
-                    if new_saturation is not None:
-                        saturations[x, y] = new_saturation
-
-                    values[x, y] += recolor_definition.value_offset
-
-                    break
-
-    hsv_array[..., _HUE_INDEX] = hues
-    hsv_array[..., _SATURATION_INDEX] = saturations
-    hsv_array[..., _VALUE_INDEX] = values
+        # These are views, so this changes hsv_array
+        hues[matches] = recolor_definition.new_hue
+        if recolor_definition.new_saturation is not None:
+            saturations[matches] = recolor_definition.new_saturation
+        values[matches] += recolor_definition.value_offset
 
     return hsv_to_rgb(hsv_array)
 
@@ -317,10 +283,8 @@ class TextureRecolorizer:
             x_dimension = int(x_dimension_str)
             mask = np.zeros((y_dimension, x_dimension), dtype="bool")
             for y in range(y_dimension):
-                line = mask_file.readline().decode()
-                for x in range(x_dimension):
-                    if line[x] != ' ':
-                        mask[y, x] = True
+                line = mask_file.readline()[:x_dimension]
+                mask[y] = np.frombuffer(line, dtype="uint8") != ord(" ")
             return mask
 
     def recolor_textures(self) -> list[ModAsset]:
@@ -501,34 +465,26 @@ class TextureRecolorizer:
             return int(area_setting)
 
 
-def _make_mask_condition(mask: Optional[ndarray]) -> Optional[MaskCondition]:
-    if mask is None:
-        return None
-    else:
-        # NOTE: The bool() function call is to convert the numpy bool_ type to normal bool
-        return lambda coordinates: bool(mask[coordinates[0], coordinates[1]])
-
-
 def _hue_in_range_condition(hue_start: float, hue_end: float) -> ColorCondition:
     start_ratio = hue_start / 360.0
     end_ratio = hue_end / 360.0
     if start_ratio > end_ratio:
-        return lambda hue_value: hue_value >= start_ratio or hue_value <= end_ratio
+        return lambda hue: (hue >= start_ratio) | (hue <= end_ratio)
     else:
-        return lambda hue_value: start_ratio <= hue_value <= end_ratio
+        return lambda hue: (start_ratio <= hue) & (hue <= end_ratio)
 
 
 def _saturation_in_range_condition(saturation_start: float, saturation_end: float) -> ColorCondition:
     start_ratio = saturation_start / 100.0
     end_ratio = saturation_end / 100.0
-    return lambda saturation_value: start_ratio <= saturation_value <= end_ratio
+    return lambda saturation: (start_ratio <= saturation) & (saturation <= end_ratio)
 
 
 def _value_in_range_condition(value_start: float, value_end: float) -> ColorCondition:
     # Of note: looks like value isn't a 0-1 like the others, just seems to go 0-256?
     adjusted_start = value_start / 100.0 * 256.0
     adjusted_end = value_end / 100.0 * 256.0
-    return lambda value_value: adjusted_start <= value_value <= adjusted_end
+    return lambda value: (adjusted_start <= value) & (value <= adjusted_end)
 
 
 def _available_group_ids() -> list[str]:

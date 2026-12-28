@@ -6,12 +6,13 @@ import re
 import subprocess
 import sys
 import textwrap
+import threading
 import zipfile
 from pathlib import Path
 
 import pytz
 from PySide6 import QtGui
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, Signal
 from PySide6.QtGui import QIcon, QPixmap, QImage, QAction
 from PySide6.QtWidgets import (
     QMainWindow, QApplication,
@@ -215,6 +216,8 @@ class RandomSettingsDialog(QDialog):
         return randomized_settings_selected
 
 class KH2RandomizerApp(QMainWindow):
+    update_available = Signal()
+
     def __init__(self):
         super().__init__()
         self.UTC = pytz.utc
@@ -371,11 +374,10 @@ class KH2RandomizerApp(QMainWindow):
         self.emu_warning_toggle.setChecked(self.disable_emu_warnings)
         self.config_menu.addSeparator()
 
-        github_releases = KH2RandomizerGithubReleases()
-        infos = github_releases.get_update_infos()
         self.updateAction = None
-        if(len(infos)>0):
-            self.updateAction = menu_bar.addAction("Update Seed Gen", self._update_generator)
+        self.update_available.connect(self._add_update_action)
+        # A daemon thread, so that a slow connection doesn't hold up opening or closing the window
+        threading.Thread(target=self._check_for_update, daemon=True).start()
 
         menu_bar.addMenu(self.seedMenu)
         menu_bar.addMenu(self.presetMenu)
@@ -393,6 +395,19 @@ class KH2RandomizerApp(QMainWindow):
         menu_bar.addMenu(self.config_menu)
 
         menu_bar.addAction("About", self.show_about)
+
+    def _check_for_update(self):
+        if len(KH2RandomizerGithubReleases().get_update_infos()) > 0:
+            try:
+                self.update_available.emit()
+            except RuntimeError:
+                pass  # the window was closed in the meantime
+
+    def _add_update_action(self):
+        menu_bar = self.menuBar()
+        self.updateAction = QAction("Update Seed Gen", self)
+        self.updateAction.triggered.connect(self._update_generator)
+        menu_bar.insertAction(menu_bar.actions()[0], self.updateAction)
 
     def _update_generator(self):
         #invoke the updater and exit so the main executable can be replaced

@@ -1,5 +1,5 @@
-import copy
 import random
+from typing import Callable
 
 from altgraph.Graph import Graph
 
@@ -305,11 +305,33 @@ class LocationInformedSeedValidator:
     def is_location_available(self, inventory: list[int], location: KH2Location) -> bool:
         return self.evaluate(inventory, self.location_requirements[location])
 
+    def availability_check(self, inventory: list[int]) -> Callable[[KH2Location], bool]:
+        """
+        Returns an equivalent of is_location_available for checking many locations with the same inventory. Locations
+        share most requirements, so each one only gets evaluated once. The inventory must not change while in use.
+        """
+        location_requirements = self.location_requirements
+        results: dict[RequirementFunction, bool] = {}
+
+        def is_available(location: KH2Location) -> bool:
+            for requirement in location_requirements[location]:
+                result = results.get(requirement)
+                if result is None:
+                    result = results[requirement] = bool(requirement(inventory))
+                if not result:
+                    return False
+            return True
+
+        return is_available
+
     def prepare_requirements_list(self, location_lists: list[Locations], synthesis_recipes: list[SynthesisRecipe]):
         self.location_requirements.clear()
         for locations in location_lists:
+            known_requirements: dict[str, RequirementFunction] = {}
             for node_id in locations.node_ids():
-                parent_requirement_function = get_all_parent_edge_requirements(node_id, locations.location_graph)
+                parent_requirement_function = get_all_parent_edge_requirements(
+                    node_id, locations.location_graph, known_requirements
+                )
                 for location in locations.locations_for_node(node_id):
                     if location not in self.location_requirements:
                         self.location_requirements[location] = []
@@ -343,7 +365,13 @@ class LocationInformedSeedValidator:
     ) -> list[KH2Location]:
         self.prep_requirements_list(settings, randomizer)
 
-        location_requirements = copy.deepcopy(self.location_requirements)
+        remaining_locations = dict.fromkeys(self.location_requirements)
+        # Both struggle locations have the same item, so only count one of them
+        assignments = {
+            assignment.location: assignment
+            for assignment in randomizer.assignments
+            if assignment.location.name() != stt.CheckLocation.StruggleWinnerChampionBelt
+        }
 
         results = ValidationResult()
         inventory = [item_id for item_id in randomizer.starting_item_ids]
@@ -355,16 +383,12 @@ class LocationInformedSeedValidator:
         depth = 0
         while changed:
             depth += 1
-            final_xem_in_list = False
             if not results.any_percent:
-                for location, requirements in location_requirements.items():
-                    if location.name() == twtnw.CheckLocation.FinalXemnas:
-                        final_xem_in_list = True
-                        break
-                if not final_xem_in_list:
-                    results.any_percent = True
+                results.any_percent = all(
+                    location.name() != twtnw.CheckLocation.FinalXemnas for location in remaining_locations
+                )
 
-            if len(location_requirements) == 0:
+            if len(remaining_locations) == 0:
                 if verbose:
                     print(f"Logic Depth {depth}")
                 results.full_clear = True
@@ -373,42 +397,30 @@ class LocationInformedSeedValidator:
             changed = False
             locations_to_remove = []
             items_to_add_to_inventory = []
-            for location, requirements in location_requirements.items():
-                if self.evaluate(inventory, requirements):
-                    # find assigned item to location
-                    for assignment in randomizer.assignments:
-                        # if assignment is one of the struggle win/lose items, only count one, and not count the second.
-                        if assignment.location.name() == stt.CheckLocation.StruggleWinnerChampionBelt:
-                            continue
-                        if location == assignment.location:
-                            items_to_add_to_inventory.append(assignment.item.Id)
-                            if assignment.item2 is not None:
-                                items_to_add_to_inventory.append(assignment.item2.Id)
-                            break
+            is_available = self.availability_check(inventory)
+            for location in remaining_locations:
+                if is_available(location):
+                    assignment = assignments.get(location)
+                    if assignment is not None:
+                        items_to_add_to_inventory.extend(item.Id for item in assignment.items())
                     locations_to_remove.append(location)
                     self.location_spheres[location] = depth-1
                     changed = True
-            for shop_item in locations_to_remove:
-                location_requirements.pop(shop_item)
+            for location in locations_to_remove:
+                del remaining_locations[location]
             inventory.extend(items_to_add_to_inventory)
 
         if (settings.item_accessibility == ItemAccessibilityOption.ALL and results.full_clear) \
                 or (settings.item_accessibility == ItemAccessibilityOption.BEATABLE and results.any_percent):
             # we all good
             if verbose:
-                print(f"Unreachable locations {len(location_requirements)}")
+                print(f"Unreachable locations {len(remaining_locations)}")
             return self.location_spheres
         else:
             if verbose:
                 print("Failed seed, trying again")
             
-            # print(inventory)
-            # for loc_req in location_requirements.items():
-            #     print(loc_req[0].Description)
-            #     for assignment in randomizer.assignments:
-            #         if loc_req[0] == assignment.location:
-            #             print(f"---{assignment.item.Name}")
-            raise ValidationException(f"Completion checking failed to collect {len(location_requirements)} items")
+            raise ValidationException(f"Completion checking failed to collect {len(remaining_locations)} items")
 
 
 class SeedCheckerLuaGenerator:

@@ -1,6 +1,7 @@
 import re
 from copy import deepcopy
 from enum import StrEnum
+from functools import cached_property
 from pathlib import PurePath, Path
 from typing import Any, Optional, Iterator, Union
 from zipfile import ZipFile
@@ -734,9 +735,11 @@ class LevelUps:
     def __init__(self, source_name: str):
         self.data: dict[str, dict[int, dict[str, Any]]] = {"Sora": {}, "Donald": {}, "Goofy": {}, "PingMulan": {}, "Beast": {}, "Sparrow": {}, "Aladdin": {}, "Jack": {}, "Auron": {}, "Simba": {}, "Tron": {}, "Riku": {},}
         self.source_name = source_name
+
+    @cached_property
+    def yaml_list_data(self) -> dict[str, dict]:
         with open(resource_path("static/LvupList.yml"), "r") as file:
-            list_data = yaml.safe_load(file)
-        self.yaml_list_data = list_data
+            return yaml.safe_load(file)
 
     def add_sora_level(
         self,
@@ -817,8 +820,9 @@ class Messages:
 
     def write_to_zip_file(self, zip_file: ZipFile):
         if not self.unicode_output:
-            write_yaml_to_zip_file(
-                zip_file, self.source_name, self.data, sort_keys=False
+            # libyaml wraps long Japanese lines in other places, so this keeps the file the same as it always was
+            zip_file.writestr(
+                self.source_name, yaml.dump(self.data, Dumper=yaml.Dumper, line_break="\r\n", sort_keys=False)
             )
         else:
             write_unicode_yaml_to_zip_file(
@@ -1202,9 +1206,12 @@ class AttackEntriesOrganizer:
     def __init__(self, source_name: str):
         self.data: list[dict] = []
         self.source_name = source_name
+
+    @cached_property
+    def yaml_list_data(self) -> list[dict]:
+        # Big enough to only read when attack data is randomized
         with open(resource_path("static/AtkpList.yml"), "r") as file:
-            list_data = yaml.safe_load(file)
-        self.yaml_list_data = list_data
+            return yaml.safe_load(file)
 
     def convert_atkp_object_to_dict_and_add_to_data(self, atkp_object: ATKPObject):
         self.data.append(
