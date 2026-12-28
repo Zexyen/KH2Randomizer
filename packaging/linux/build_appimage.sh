@@ -5,6 +5,7 @@
 #   - A Python environment with requirements.txt installed (default: .venv in the
 #     repo root; override with PYTHON=/path/to/python)
 #   - extracted_data.zip present in the repo root (same as the Windows build)
+#   - The keyhole command present in the repo root (see the README)
 #   - appimagetool on PATH (downloaded automatically if missing)
 #
 # For maximum compatibility, run the build on the oldest distro you intend to
@@ -22,6 +23,11 @@ MAX_GLIBC_VERSION=${MAX_GLIBC_VERSION:-2.36}
 
 if [ ! -f extracted_data.zip ]; then
     echo "error: extracted_data.zip not found in the repo root (required for bundling)" >&2
+    exit 1
+fi
+
+if [ ! -x keyhole ]; then
+    echo "error: keyhole not found in the repo root (required for bundling)" >&2
     exit 1
 fi
 

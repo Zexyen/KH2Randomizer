@@ -5,13 +5,14 @@ from pathlib import Path
 from Class import settingkey
 from Class.openkhmod import ModAsset, StrDict
 from Class.seedSettings import SeedSettings
-from Module import appconfig, platformutils
+from Module import appconfig, keyhole, platformutils
 from Module.cosmeticsmods import music
 from Module.cosmeticsmods.endingpic import EndingPictureRandomizer
 from Module.cosmeticsmods.field2d import CommandMenuRandomizer, RoomTransitionImageRandomizer
 from Module.cosmeticsmods.itempic import ItempicRandomizer
 from Module.cosmeticsmods.keyblade import KeybladeRandomizer, KeybladeRandomizerResult
 from Module.cosmeticsmods.texture import TextureRecolorSettings
+from Module.keyhole import GameFiles
 from Module.paths import walk_files_with_extension
 
 
@@ -119,52 +120,57 @@ class CosmeticsMod:
                         category_songs = list(walk_files_with_extension(category_dir, ".scd"))
                         add_songs(category_songs, suggested_category=category_dir.name)
 
-        extracted_data_path = appconfig.extracted_data_path()
-        if extracted_data_path is not None:
-            def add_game_song(song_file_path: Path, category: str, song_dmca: bool):
-                if not dmca_safe or not song_dmca:
-                    if song_file_path.is_file():
-                        add_songs([song_file_path], suggested_category=category)
+        def add_game_song(game_files: GameFiles, song_file: Path, category: str, song_dmca: bool):
+            if not dmca_safe or not song_dmca:
+                song_file_path = game_files.locate(song_file)
+                if song_file_path is not None:
+                    add_songs([song_file_path], suggested_category=category)
 
-            if settings.get(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2):
-                kh2_path = extracted_data_path / 'kh2'
-                if kh2_path.is_dir():
-                    for kh2_song in music.kh2_music_list:
-                        add_game_song(
-                            song_file_path=kh2_path / platformutils.fs_relative(kh2_song['filename']),
-                            category=kh2_song['type'][0].lower(),
-                            song_dmca=kh2_song.get('dmca', False)
-                        )
+        if settings.get(settingkey.MUSIC_RANDO_PC_INCLUDE_KH2):
+            kh2_files = GameFiles('kh2')
+            for kh2_song in music.kh2_music_list:
+                add_game_song(
+                    game_files=kh2_files,
+                    song_file=platformutils.fs_relative(kh2_song['filename']),
+                    category=kh2_song['type'][0].lower(),
+                    song_dmca=kh2_song.get('dmca', False)
+                )
 
-            def add_other_game_music(enabled_key: str, game_music_path: Path, game_music_list: list[StrDict]):
-                if settings.get(enabled_key) and game_music_path.is_dir():
-                    for song in game_music_list:
-                        add_game_song(
-                            song_file_path=game_music_path / platformutils.fs_relative(song['name']),
-                            category=song['kind'],
-                            song_dmca=song.get('dmca', False)
-                        )
+        def add_other_game_music(enabled_key: str, game: str, music_folder: str, game_music_list: list[StrDict]):
+            if settings.get(enabled_key):
+                game_files = GameFiles(game)
+                for song in game_music_list:
+                    add_game_song(
+                        game_files=game_files,
+                        song_file=music_folder / platformutils.fs_relative(song['name']),
+                        category=song['kind'],
+                        song_dmca=song.get('dmca', False)
+                    )
 
-            add_other_game_music(
-                enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_KH1,
-                game_music_path=extracted_data_path / 'kh1' / 'remastered' / 'amusic',
-                game_music_list=music.kh1_music_list
-            )
-            add_other_game_music(
-                enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM,
-                game_music_path=extracted_data_path / 'recom' / 'STREAM' / '0001',
-                game_music_list=music.recom_music_list
-            )
-            add_other_game_music(
-                enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_BBS,
-                game_music_path=extracted_data_path / 'bbs' / 'sound' / 'win' / 'bgm',
-                game_music_list=music.bbs_music_list
-            )
-            add_other_game_music(
-                enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_DDD,
-                game_music_path=extracted_data_path / 'kh3d' / 'sound' / 'jp' / 'output' / 'BGM',
-                game_music_list=music.ddd_music_list
-            )
+        add_other_game_music(
+            enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_KH1,
+            game='kh1',
+            music_folder='remastered/amusic',
+            game_music_list=music.kh1_music_list
+        )
+        add_other_game_music(
+            enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_RECOM,
+            game='recom',
+            music_folder='STREAM/0001',
+            game_music_list=music.recom_music_list
+        )
+        add_other_game_music(
+            enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_BBS,
+            game='bbs',
+            music_folder='sound/win/bgm',
+            game_music_list=music.bbs_music_list
+        )
+        add_other_game_music(
+            enabled_key=settingkey.MUSIC_RANDO_PC_INCLUDE_DDD,
+            game='kh3d',
+            music_folder='sound/jp/output/BGM',
+            game_music_list=music.ddd_music_list
+        )
 
         return result
 
@@ -218,6 +224,8 @@ class CosmeticsMod:
 
                     if len(songs_for_chosen_type) > 0:
                         chosen_song = songs_for_chosen_type.pop()
+                        if not keyhole.fetch(chosen_song):
+                            continue
                         assets.append(ModAsset.make_copy_asset(game_files=[filename], source_file=chosen_song))
                         replacements[title] = chosen_song
                         break
@@ -266,7 +274,8 @@ class CosmeticsMod:
         assets.extend(CommandMenuRandomizer(command_menu_choice).randomize_command_menus())
 
         transition_choice = seed_settings.get(settingkey.ROOM_TRANSITION_IMAGES)
-        assets.extend(RoomTransitionImageRandomizer(transition_choice).randomize_room_transitions())
+        transition_assets = RoomTransitionImageRandomizer(transition_choice).randomize_room_transitions()
+        assets.extend(keyhole.with_local_hd_sources(transition_assets))
 
         return assets
 
@@ -274,10 +283,10 @@ class CosmeticsMod:
     def randomize_itempics(seed_settings: SeedSettings) -> list[ModAsset]:
         """Randomizes various itempic entries, returning a list of assets to be added to a mod."""
         setting = seed_settings.get(settingkey.ITEMPIC_RANDO)
-        return ItempicRandomizer.randomize_itempics(setting)
+        return keyhole.with_local_hd_sources(ItempicRandomizer.randomize_itempics(setting))
 
     @staticmethod
     def randomize_end_screen(seed_settings: SeedSettings) -> list[ModAsset]:
         """Randomizes the ending screen, returning a list of assets to be added to a mod."""
         setting = seed_settings.get(settingkey.ENDPIC_RANDO)
-        return EndingPictureRandomizer.randomize_end_screen(setting)
+        return keyhole.with_local_hd_sources(EndingPictureRandomizer.randomize_end_screen(setting))

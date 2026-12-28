@@ -3115,8 +3115,7 @@ _all_settings = [
         tooltip="""
         If enabled, allows for basic recoloring of some of the in-game textures.
 
-        Requires the OpenKH folder to be set up in the Configure menu, and for KH2 to have been extracted using the
-        OpenKH Mods Manager setup wizard.
+        Requires the game folder to be set up in the Configure menu.
         
         This will cause seeds to take longer to generate (relative to the number of recolored textures), especially at
         first, since all of the replacement textures need to be generated.
@@ -3286,8 +3285,7 @@ _all_settings = [
         tooltip="""
         If enabled, includes all the base KH1 songs in the song list for music rando.
 
-        Requires the OpenKH folder to be set up in the Configure menu, and for KH1 to have been extracted using the
-        OpenKH Mods Manager setup wizard.
+        Requires the game folder to be set up in the Configure menu.
         """,
     ),
     Toggle(
@@ -3299,7 +3297,7 @@ _all_settings = [
         tooltip="""
         If enabled, includes all the base KH2 songs in the song list for music rando.
 
-        Requires the OpenKH folder to be set up in the Configure menu.
+        Requires the game folder to be set up in the Configure menu.
         """,
     ),
     Toggle(
@@ -3311,8 +3309,7 @@ _all_settings = [
         tooltip="""
         If enabled, includes all the base Re:Chain of Memories songs in the song list for music rando.
 
-        Requires the OpenKH folder to be set up in the Configure menu, and for Re:Chain of Memories to have been
-        extracted using the OpenKH Mods Manager setup wizard.
+        Requires the game folder to be set up in the Configure menu.
         """,
     ),
     Toggle(
@@ -3324,8 +3321,7 @@ _all_settings = [
         tooltip="""
         If enabled, includes all the base Birth by Sleep songs in the song list for music rando.
 
-        Requires the OpenKH folder to be set up in the Configure menu, and for BBS to have been extracted using the
-        OpenKH Mods Manager setup wizard.
+        Requires the game folder to be set up in the Configure menu.
         """,
     ),
     Toggle(

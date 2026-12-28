@@ -16,6 +16,7 @@ from Class.openkhmod import ModAsset, StrDict, AssetPlatform
 from Class.seedSettings import SeedSettings
 from Module import version, appconfig
 from Module.cosmeticsmods.image import rgb_to_hsv, hsv_to_rgb
+from Module.keyhole import GameFiles
 from Module.resources import resource_path
 
 VANILLA = "vanilla"
@@ -329,9 +330,9 @@ class TextureRecolorizer:
         if not self.settings.get(settingkey.RECOLOR_TEXTURES):
             return assets
 
-        base_path = appconfig.extracted_game_path("kh2")
-        if base_path is None:
-            print(f"Could not find extracted KH2 game data - not recoloring textures")
+        game_files = GameFiles("kh2")
+        if not game_files.available():
+            print(f"Could not find KH2 game data - not recoloring textures")
             return assets
 
         recolorable_models = self.load_recolorable_models()
@@ -410,8 +411,8 @@ class TextureRecolorizer:
                     # (with multiple PC game versions, just in case the game files are different between them)
                     original_image_path: Optional[Path] = None
                     for group_member in group_images:
-                        candidate = base_path / group_member
-                        if candidate.is_file():
+                        candidate = game_files.get(group_member)
+                        if candidate is not None:
                             original_image_path = candidate
                             break
                     if original_image_path is None:

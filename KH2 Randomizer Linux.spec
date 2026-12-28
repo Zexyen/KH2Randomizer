@@ -30,7 +30,7 @@ def build_datas_recursive(paths):
 a = Analysis(
     ['main.py'],
     pathex=[],
-    binaries=[],
+    binaries=[('keyhole', '.')],
     datas=build_datas_recursive([
         'UI/**/*.*',
         'UI/*.*',

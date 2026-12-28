@@ -9,18 +9,20 @@ from PySide6.QtWidgets import QProgressDialog, QFileDialog, QWidget, QMessageBox
 
 from Class.exceptions import ExternalExecutableException, RandomizerExceptions
 from Class.seedSettings import SeedSettings, ExtraConfigurationData
-from Module import appconfig, platformutils
+from Module import appconfig, keyhole, platformutils
 from Module.RandomizerSettings import RandomizerSettings
 from Module.generate import generateSeed, generateMultiWorldSeed
 from Module.zipper import BossEnemyOnlyZip, CosmeticsOnlyZip, SeedZipResult
+from UI.qtlib import show_alert
 from UI.workers import BaseWorkerThread, BaseWorker
 
 
 class GenerateModWorker(BaseWorker):
 
-    def __init__(self, parent: QWidget):
+    def __init__(self, parent: QWidget, platform: str):
         super().__init__()
         self.parent = parent
+        self.platform = platform
 
     @staticmethod
     def run_custom_cosmetics_executables(extra_data: ExtraConfigurationData):
@@ -44,7 +46,31 @@ class GenerateModWorker(BaseWorker):
                         " (chmod +x) or choose a .sh or .exe file."
                     )
 
+    def _install_for_keyhole(self, zip_data: BytesIO, mod_name: str, title: str) -> bool:
+        """Offers to install the mod if Keyhole is set up. Returns False if it still needs to be saved."""
+        if self.platform != "PC" or keyhole.mods_folder() is None:
+            return False
+        response = QMessageBox.question(
+            self.parent,
+            "KH2 Seed Generator",
+            f"Install this {title} for Keyhole? It replaces the one that was installed before.\n\n"
+            "Choose No to save it as a zip file instead.",
+            QMessageBox.Yes, QMessageBox.No
+        )
+        if response != QMessageBox.Yes:
+            return False
+        try:
+            installed_path = keyhole.install(zip_data, mod_name)
+        except OSError as error:
+            show_alert(f"Could not install the {title}, save it as a zip file instead.\n\n{error}")
+            return False
+        show_alert(f"Installed to [{installed_path}]. It will be used the next time the game starts.")
+        return True
+
     def download_mod(self, zip_data: BytesIO, output_file_name: str, title: str):
+        if self._install_for_keyhole(zip_data, Path(output_file_name).stem, title):
+            return
+
         last_save_path = appconfig.read_last_save_path()
         if last_save_path is not None:
             output_file_name = str(last_save_path / output_file_name)
@@ -92,7 +118,7 @@ class GenerateSeedThread(BaseWorkerThread):
 class GenerateSeedWorker(GenerateModWorker):
 
     def __init__(self, parent: QWidget, rando_settings: RandomizerSettings, extra_data: ExtraConfigurationData):
-        super().__init__(parent)
+        super().__init__(parent, extra_data.platform)
         self.rando_settings = rando_settings
         self.extra_data = extra_data
 
@@ -133,7 +159,7 @@ class GenerateMultiWorldSeedThread(BaseWorkerThread):
 class GenerateMultiWorldSeedWorker(GenerateModWorker):
 
     def __init__(self, parent: QWidget, rando_settings: list[RandomizerSettings], extra_data: ExtraConfigurationData):
-        super().__init__(parent)
+        super().__init__(parent, extra_data.platform)
         self.rando_settings = rando_settings
         self.extra_data = extra_data
 
@@ -174,7 +200,7 @@ class GenerateCosmeticsZipThread(BaseWorkerThread):
 class CosmeticsZipWorker(GenerateModWorker):
 
     def __init__(self, parent: QWidget, ui_settings: SeedSettings, extra_data: ExtraConfigurationData):
-        super().__init__(parent)
+        super().__init__(parent, extra_data.platform)
         self.ui_settings = ui_settings
         self.extra_data = extra_data
 
@@ -206,9 +232,8 @@ class GenerateBossEnemyZipThread(BaseWorkerThread):
 class BossEnemyZipWorker(GenerateModWorker):
 
     def __init__(self, parent: QWidget, seed_name: str, ui_settings: SeedSettings, platform: str):
-        super().__init__(parent)
+        super().__init__(parent, platform)
         self.ui_settings = ui_settings
-        self.platform = platform
         self.seed_name = seed_name
 
     def create_worker_thread(self) -> BaseWorkerThread:

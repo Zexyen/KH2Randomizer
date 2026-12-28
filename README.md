@@ -25,6 +25,9 @@ Runtime notes:
 - Cosmetics features that use the OpenKH tools (keyblade randomization, texture
   recolors) run the OpenKH Windows executables through [Wine](https://www.winehq.org/),
   so `wine` must be installed for those features. Everything else works without it.
+- Cosmetics that use the game's own files read them with [Keyhole](https://github.com/Zexyen/Keyhole),
+  which releases include. From source, put the `keyhole` command in the repo root or on
+  your `PATH`: `cargo install --locked --git https://github.com/Zexyen/Keyhole --tag v0.1.1 keyhole`
 - `extracted_data.zip` (bundled with releases) is needed in the repo root for the
   first-launch data extraction, the same as when building the Windows executable.
 - Mutable application data (configuration, presets, autosaves, overrides, and extracted

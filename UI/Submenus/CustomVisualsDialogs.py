@@ -10,6 +10,7 @@ from Module import appconfig, platformutils
 from Module.cosmeticsmods.endingpic import EndingPictureRandomizer
 from Module.cosmeticsmods.field2d import RoomTransitionImageRandomizer, CommandMenuRandomizer
 from Module.cosmeticsmods.itempic import ItempicRandomizer
+from Module.keyhole import GameFiles
 from UI import configui
 from UI.Submenus.SubMenu import KH2Submenu, header_styles
 from UI.qtlib import clear_layout, show_alert, button
@@ -84,18 +85,14 @@ class VisualsViewerDialog(QDialog):
         else:
             return True
 
-    def require_extracted_data(self, grid: QGridLayout) -> bool:
+    def require_game_data(self, grid: QGridLayout) -> bool:
         clear_layout(grid)
 
-        if appconfig.read_openkh_path() is None:
-            label = QLabel(configui.OPENKH_LOCATION_NOT_CHOSEN)
-            configure_button = button("Configure", self._configure_openkh)
+        if not GameFiles("kh2").available():
+            label = QLabel(configui.GAME_DATA_NOT_FOUND)
+            configure_button = button("Configure", self._configure_game_folder)
             grid.addWidget(label, 0, 0)
             grid.addWidget(configure_button, 1, 0)
-            return False
-        elif appconfig.extracted_game_path("kh2") is None:
-            label = QLabel("KH2 game data has not been extracted in OpenKH Mods Manager.")
-            grid.addWidget(label, 0, 0)
             return False
         else:
             return True
@@ -115,8 +112,8 @@ class VisualsViewerDialog(QDialog):
         if configui.custom_visuals_folder_getter():
             self.refresh_layout()
 
-    def _configure_openkh(self):
-        if configui.openkh_folder_getter():
+    def _configure_game_folder(self):
+        if configui.game_folder_getter():
             self.refresh_layout()
 
 class CommandMenuViewerDialog(VisualsViewerDialog):
@@ -142,7 +139,7 @@ class CommandMenuViewerDialog(VisualsViewerDialog):
         if self.require_custom_visuals(self.custom_grid):
             self.refresh_grid(self.custom_grid, CommandMenuRandomizer.collect_custom_images(), size, columns, frame)
 
-        if self.require_extracted_data(self.vanilla_grid):
+        if self.require_game_data(self.vanilla_grid):
             self.refresh_grid(self.vanilla_grid, CommandMenuRandomizer.collect_vanilla_images(), size, columns, frame)
 
 
@@ -211,7 +208,7 @@ class RoomTransitionViewerDialog(VisualsViewerDialog):
             custom_images = [image for image in RoomTransitionImageRandomizer.custom_room_transition_images().values()]
             self.refresh_grid(self.custom_grid, custom_images, size, columns)
 
-        if self.require_extracted_data(self.vanilla_grid):
+        if self.require_game_data(self.vanilla_grid):
             self.refresh_grid(self.vanilla_grid, RoomTransitionImageRandomizer.collect_vanilla_images(), size, columns)
 
 
@@ -235,5 +232,5 @@ class EndingPictureViewerDialog(VisualsViewerDialog):
         if self.require_custom_visuals(self.custom_grid):
             self.refresh_grid(self.custom_grid, EndingPictureRandomizer.collect_custom_endpics(), size, columns)
 
-        if self.require_extracted_data(self.vanilla_grid):
+        if self.require_game_data(self.vanilla_grid):
             self.refresh_grid(self.vanilla_grid, EndingPictureRandomizer.collect_vanilla_endpics(), size, columns)

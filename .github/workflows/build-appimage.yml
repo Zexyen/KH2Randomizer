@@ -47,6 +47,11 @@ jobs:
           fi
           test -s extracted_data.zip
 
+      - name: Build Keyhole
+        run: |
+          cargo install --locked --git https://github.com/Zexyen/Keyhole --tag v0.1.1 --root keyhole-build keyhole
+          cp keyhole-build/bin/keyhole .
+
       - name: Build AppImage
         env:
           # appimagetool runs without FUSE on CI runners
