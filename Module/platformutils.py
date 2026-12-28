@@ -24,6 +24,19 @@ def running_as_bundle() -> bool:
     return hasattr(sys, "_MEIPASS")
 
 
+def restore_library_path():
+    """
+    Undoes PyInstaller's LD_LIBRARY_PATH, so that programs started from here use the system's libraries. The bundled ones
+    crash /bin/sh on some distributions, and then no folder or link opens. The app itself already loaded what it needs.
+    """
+    if is_linux() and running_as_bundle():
+        original = os.environ.get("LD_LIBRARY_PATH_ORIG")
+        if original:
+            os.environ["LD_LIBRARY_PATH"] = original
+        else:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+
+
 def new_instance_environment() -> dict:
     env = dict(os.environ)
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"

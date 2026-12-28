@@ -60,3 +60,17 @@ def test_openkh_tool_launcher_reports_missing_runtime(monkeypatch, tmp_path):
 
     with pytest.raises(GeneratorException, match="no way to run"):
         platformutils.openkh_tool_launcher(tmp_path, "OpenKh.Command.Bar")
+
+
+@pytest.mark.parametrize("original", [None, "/opt/lib"])
+def test_restore_library_path_undoes_the_bundle(monkeypatch, original):
+    monkeypatch.setattr(platformutils, "is_linux", lambda: True)
+    monkeypatch.setattr(platformutils, "running_as_bundle", lambda: True)
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/bundle/_internal")
+    monkeypatch.delenv("LD_LIBRARY_PATH_ORIG", raising=False)
+    if original:
+        monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", original)
+
+    platformutils.restore_library_path()
+
+    assert os.environ.get("LD_LIBRARY_PATH") == original
