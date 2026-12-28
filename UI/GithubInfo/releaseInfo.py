@@ -135,10 +135,14 @@ class KH2RandomizerGithubReleases:
         self.infos = []
         self.potential_updates = []
         try:
-            response = requests.get("https://api.github.com/repos/tommadness/KH2Randomizer/releases",timeout=5)
+            response = requests.get("https://api.github.com/repos/Zexyen/KH2Randomizer/releases",timeout=5)
             if response.ok:
                 for release_info in response.json():
-                    self.infos.append(GithubReleaseInfo(release_info))
+                    try:
+                        self.infos.append(GithubReleaseInfo(release_info))
+                    except version.InvalidVersion:
+                        # old tags like 3.3.1-QT_Fix aren't real version numbers, and one would hide every update
+                        continue
                 # get info about current generator version
                 # THIS LINE IS FOR TESTING PURPOSES ONLY
                 # self.current_version = version.parse("2.2.0")

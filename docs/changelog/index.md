@@ -10,6 +10,7 @@ Features
 * Enforce Increasing Level over Visits option for battle levels
 * HP gain and Drive gain options for attack data randomization by Kareking
 * Co-op hint settings can be picked by the random settings option
+* Update Seed Gen now gets updates from [Zexyen's releases](https://github.com/Zexyen/KH2Randomizer/releases)
 
 Bugfixes
 * Fixes for attack data randomization where Sora couldn't kill some bosses
