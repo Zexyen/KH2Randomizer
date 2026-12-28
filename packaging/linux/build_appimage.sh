@@ -6,6 +6,8 @@
 #     repo root; override with PYTHON=/path/to/python)
 #   - extracted_data.zip present in the repo root (same as the Windows build)
 #   - The keyhole command present in the repo root (see the README)
+#   - Qt's X11 libraries (see "Install Qt's X11 libraries" in
+#     .github/workflows/build-appimage.yml for the Debian/Ubuntu packages)
 #   - appimagetool on PATH (downloaded automatically if missing)
 #
 # For maximum compatibility, run the build on the oldest distro you intend to
@@ -31,7 +33,18 @@ if [ ! -x keyhole ]; then
     exit 1
 fi
 
-"$PYTHON" -m PyInstaller --noconfirm "KH2 Randomizer Linux.spec"
+# Without --clean, libraries installed since the last build are not picked up
+"$PYTHON" -m PyInstaller --clean --noconfirm "KH2 Randomizer Linux.spec"
+
+# PyInstaller only warns when these are missing, and then the app crashes on X11 (and so in gamescope) on systems with a
+# newer libxkbcommon. libxcb.so.1 isn't checked as PyInstaller always leaves that one to the system.
+QT_XCB=$(find dist/kh2randomizer/_internal/PySide6 -name libQt6XcbQpa.so.6)
+for lib in $(readelf -d "$QT_XCB" | grep -oE 'lib(xcb-|xkbcommon)[^]]+'); do
+    if [ ! -e "dist/kh2randomizer/_internal/$lib" ]; then
+        echo "error: $lib was not bundled, install it and build again" >&2
+        exit 1
+    fi
+done
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
